@@ -6,23 +6,23 @@
   "spi": "spi.xlsx"
  },
  "versiones": {
-  "rf": "cc93f08c4d",
-  "baseline": "5697066e74",
-  "concepto": "20300d5d85",
+  "rf": "f6d4a1ceb6",
+  "baseline": "98f5e03fbd",
+  "concepto": "05213b08d0",
   "spi": "df45e755a9"
  },
  "origen": {
   "rf": {
-   "archivo": "PlanBSS30110902.xls",
-   "modificado": "30/11/2026 09:02"
+   "archivo": "PlanBSS30111132.xls",
+   "modificado": "30/11/2026 11:32"
   },
   "baseline": {
-   "archivo": "BaseLine30110903.xls",
-   "modificado": "30/11/2026 09:03"
+   "archivo": "BaseLine30111134.xls",
+   "modificado": "30/11/2026 11:34"
   },
   "concepto": {
-   "archivo": "PlanBSS30110859.xls",
-   "modificado": "30/11/2026 09:00"
+   "archivo": "PlanBSS30111134.xls",
+   "modificado": "30/11/2026 11:34"
   },
   "spi": {
    "archivo": "SPI LTE Sitios Existentes 2026_W47.xlsx",
@@ -32,11 +32,11 @@
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "30/11/2026 10:06",
- "solicitud": "88fae4b786",
+ "publicado": "30/11/2026 14:09",
+ "solicitud": "87066b123e",
  "subidos": {
-  "concepto": "30/11/2026 09:01",
-  "rf": "30/11/2026 09:03",
-  "baseline": "30/11/2026 09:03"
+  "concepto": "30/11/2026 14:09",
+  "rf": "30/11/2026 14:09",
+  "baseline": "30/11/2026 14:09"
  }
 }
