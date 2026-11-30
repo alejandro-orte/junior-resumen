@@ -1703,7 +1703,7 @@ def pantalla_concepto_tss():
     corte = o2.date_input("Fecha de corte", hoy, help="Los días hábiles se cuentan hasta esta fecha.")
     solo_fuera = o3.checkbox("Solo fuera de ventana (más de 5 días hábiles)", value=False)
     c_tit = st.checkbox("Agregar la fecha de corte al título", value=False)
-    c_tit_img = st.checkbox("Escribir también el título dentro de la imagen", value=False)
+    c_tit_img = st.checkbox("Escribir también el título dentro de la imagen", value=True, key="c_tit_img")
     por_img = st.slider("Filas por imagen", 10, 60, 30, help="Si hay más filas, se parte en varias "
                                                              "imágenes para que se lean bien en WhatsApp.")
 
