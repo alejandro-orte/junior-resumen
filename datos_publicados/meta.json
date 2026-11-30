@@ -8,7 +8,7 @@
  "versiones": {
   "rf": "df22ea383a",
   "baseline": "15f7ee2be7",
-  "concepto": "4ce3b1057f",
+  "concepto": "20300d5d85",
   "spi": "df45e755a9"
  },
  "origen": {
@@ -21,8 +21,8 @@
    "modificado": "19/11/2026 13:22"
   },
   "concepto": {
-   "archivo": "PlanBSS27111041.xls",
-   "modificado": "27/11/2026 10:42"
+   "archivo": "PlanBSS30110859.xls",
+   "modificado": "30/11/2026 09:00"
   },
   "spi": {
    "archivo": "SPI LTE Sitios Existentes 2026_W47.xlsx",
@@ -32,7 +32,9 @@
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "28/11/2026 00:01",
- "solicitud": "56351a63f4",
- "subidos": {}
+ "publicado": "30/11/2026 09:01",
+ "solicitud": "b1b5d1eb4a",
+ "subidos": {
+  "concepto": "30/11/2026 09:01"
+ }
 }
