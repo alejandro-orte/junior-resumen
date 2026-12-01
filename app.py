@@ -931,7 +931,15 @@ def config_columnas(col_fecha):
 
 
 def excel_bytes(tabla, hoja="Datos", titulo=None, indice=False, destacar=None):
+    """Excel ordenado (con caché: no se vuelve a armar en cada clic si la tabla no cambió)."""
+    return _excel_bytes_cache(tabla, hoja, titulo, indice,
+                              tuple(sorted(destacar)) if destacar else None)
+
+
+@st.cache_data(show_spinner=False)
+def _excel_bytes_cache(tabla, hoja, titulo, indice, destacar_t):
     """Excel ordenado: título, encabezado azul, filtros, columnas ajustadas y fechas dd/mm/aaaa."""
+    destacar = set(destacar_t) if destacar_t else None
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
 
@@ -1341,6 +1349,12 @@ def solicitar_actualizacion():
 
 
 def pub_zip() -> bytes:
+    """Paquete con la carpeta datos_publicados (con caché por fecha de publicación)."""
+    return _pub_zip_cache(str(pub_meta().get("publicado", "")))
+
+
+@st.cache_data(show_spinner=False)
+def _pub_zip_cache(version: str) -> bytes:
     """Paquete con la carpeta datos_publicados para subirla a GitHub y que no se pierda."""
     buf = io.BytesIO()
     meta = pub_meta()
@@ -1793,10 +1807,19 @@ with st.sidebar:
         font-size:1.2rem !important;font-weight:800 !important;letter-spacing:.2px}
     .st-key-nav_dash button:hover,.st-key-nav_tss button:hover{
         transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+    /* pantalla activa: azul claro */
     .st-key-nav_dash button[kind="primary"],.st-key-nav_tss button[kind="primary"],
     .st-key-nav_dash button[data-testid="stBaseButton-primary"],
     .st-key-nav_tss button[data-testid="stBaseButton-primary"]{
-        border-color:#ffffff55;box-shadow:0 5px 14px rgba(226,35,26,.45)}
+        background:#d6eaff !important;border:2px solid #4a9be8 !important;
+        box-shadow:0 4px 12px rgba(74,155,232,.40)}
+    .st-key-nav_dash button[kind="primary"] p,.st-key-nav_tss button[kind="primary"] p,
+    .st-key-nav_dash button[data-testid="stBaseButton-primary"] p,
+    .st-key-nav_tss button[data-testid="stBaseButton-primary"] p{color:#0b3a66 !important}
+    /* pantalla no activa: blanco con borde gris */
+    .st-key-nav_dash button[kind="secondary"],.st-key-nav_tss button[kind="secondary"],
+    .st-key-nav_dash button[data-testid="stBaseButton-secondary"],
+    .st-key-nav_tss button[data-testid="stBaseButton-secondary"]{background:#ffffff}
     </style>""", unsafe_allow_html=True)
     _activa = st.session_state["pantalla"]
     for _p, _k in ((PANTALLA_DASH, "nav_dash"), (PANTALLA_TSS, "nav_tss")):
