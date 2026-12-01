@@ -901,6 +901,8 @@ def obtener_lista(ver, terr_sel, modo):
             d = d[d["Bloque RFIC"] == clave_p]
         elif clave_p != "Meta":
             d = d[d["Caja presentación"] == clave_p]
+        if clave_p == "Pendiente de instalar" and "Estado carga" in d.columns:
+            d = d.assign(**{"Claro / Cosite": np.where(d["Estado carga"] == "Cosite", "Cosite", "Claro")})
         titulo_lista = ver
     else:
         clave = _norm(ver)
@@ -912,6 +914,8 @@ def obtener_lista(ver, terr_sel, modo):
         titulo_lista = ver if es_total else f"{ver} · {modo.lower()}"
 
     columnas = ["Sitio", "Territorio", "Etapa"]
+    if "Claro / Cosite" in d.columns:
+        columnas.append("Claro / Cosite")
     if "Trabajos" in d.columns:
         columnas.append("Trabajos")
     if col_fecha:
@@ -2411,8 +2415,8 @@ def clasificar_presentacion(d):
     nok = ~rfic
     caja[nok & tss_a & cw & ~tx] = "Transmisión"
     caja[nok & tss_a & ~cw] = "Obra civil"
-    caja[nok & tss_c & ~tss_a] = "En validación TSS"
-    caja[nok & ~tss_c] = "Construcción TSS"
+    caja[nok & tss_c & ~tss_a] = "TSS pendientes"
+    caja[nok & ~tss_c] = "Pendiente carga TSS"
     caja[nok & (est == "Negado")] = "Carga negada"
     caja[nok & (est == "Cosite")] = "Aval Cosite"
     return pd.Series(np.where(rfic, "RFIC OK", "RFIC NOK"), index=d.index), caja
@@ -2421,7 +2425,7 @@ def clasificar_presentacion(d):
 COLOR_CAJA = {
     "Meta": "#e2231a", "RFIC OK": "#1baf7a", "RFIC NOK": "#ff5a4d",
     "Integrados": "#1baf7a", "En instalación": "#4f9cf0", "Pendiente de instalar": "#9b7bea",
-    "Construcción TSS": "#f2b01e", "En validación TSS": "#f58a3c", "Aval Cosite": "#2fc3e8",
+    "Pendiente carga TSS": "#f2b01e", "TSS pendientes": "#f58a3c", "Aval Cosite": "#2fc3e8",
     "Transmisión": "#e86ad0", "Obra civil": "#c9a46a", "Carga negada": "#d6453d",
     "Otros": "#8a8984",
 }
@@ -2760,8 +2764,11 @@ def degradado(hex_: str, n: int) -> list:
 
 
 def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_nok,
-               regiones=(), region_sel="Todas", escala=1.0, logo_uri=None, spi_uri=None):
-    """Árbol Meta → RFIC OK / RFIC NOK → cajas, con tarjetas clicables. Devuelve (fig, nodos)."""
+               regiones=(), region_sel="Todas", escala=1.0, logo_uri=None, spi_uri=None,
+               divisiones=None):
+    """Árbol Meta → RFIC OK / RFIC NOK → cajas, con tarjetas clicables. Devuelve (fig, nodos).
+    divisiones: {caja: (n_claro, n_cosite)} para mostrar el desglose dentro de la tarjeta."""
+    divisiones = divisiones or {}
     R = len(hijos_ok) + len(hijos_nok) + 1
     ys_ok = [R - i for i in range(len(hijos_ok))]
     ys_nok = [R - len(hijos_ok) - 1 - j for j in range(len(hijos_nok))]
@@ -2846,6 +2853,14 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             anot.append(dict(x=x1 - 1.2, y=y, yshift=0.14 * h_px, text=f"<b>{pc:.0f}%</b>",
                              showarrow=False, font=dict(size=min(21 * escala, 0.3 * h_px),
                                                         color="#ffffff"),
+                             xanchor="right", yanchor="middle"))
+        if clave in divisiones:
+            n_cl, n_co = divisiones[clave]
+            anot.append(dict(x=x1 - 8.6, y=y, yshift=0.14 * h_px, showarrow=False,
+                             text=(f"<span style='color:#d9cfd0'>Claro</span> <b>{n_cl:,}</b>"
+                                   f"  ·  <span style='color:#2fc3e8'>Cosite</span> "
+                                   f"<b style='color:#2fc3e8'>{n_co:,}</b>"),
+                             font=dict(size=min(13 * escala, 0.2 * h_px), color="#ffffff"),
                              xanchor="right", yanchor="middle"))
         for fx in (x0 + 0.2 * (x1 - x0), (x0 + x1) / 2, x0 + 0.8 * (x1 - x0)):
             xs_clic.append(fx); ys_clic.append(y); claves_clic.append(clave)
@@ -2959,7 +2974,7 @@ with tab_p:
         det.loc[dall.index, "Bloque RFIC"] = dall["Bloque RFIC"]
         det.loc[dall.index, "Caja presentación"] = dall["Caja presentación"]
         cajas_ok = ["Integrados", "En instalación", "Pendiente de instalar"]
-        cajas_nok = ["Construcción TSS", "En validación TSS", "Aval Cosite", "Transmisión"]
+        cajas_nok = ["Pendiente carga TSS", "TSS pendientes", "Aval Cosite", "Transmisión"]
         extras = ["Obra civil", "Carga negada", "Otros"]
         cuenta_all = dall["Caja presentación"].value_counts()
 
@@ -3031,6 +3046,10 @@ with tab_p:
         hijos_ok = [(c, int(cuenta.get(c, 0))) for c in cajas_ok]
         hijos_nok = [(c, int(cuenta.get(c, 0))) for c in cajas_nok + extras_nok]
         titulo_arbol = titulo_p
+        # Dentro de «Pendiente de instalar»: cuántos son de Claro y cuántos de Cosite (según el estado de la carga)
+        _pi = dp[dp["Caja presentación"] == "Pendiente de instalar"]
+        _n_co = int((_pi["Estado carga"] == "Cosite").sum()) if "Estado carga" in _pi.columns else 0
+        divisiones_p = {"Pendiente de instalar": (len(_pi) - _n_co, _n_co)}
 
         if n_meta == 0:
             st.info("No hay sitios para esta selección.")
@@ -3040,7 +3059,7 @@ with tab_p:
         else:
             fig_t, mapa_nodos = arbol_meta(titulo_arbol, meta_p, n_meta, n_ok, n_meta - n_ok,
                                            hijos_ok, hijos_nok, list(sel_terr), region_p,
-                                           escala_p, logo_uri, spi_uri)
+                                           escala_p, logo_uri, spi_uri, divisiones_p)
             # La clave del gráfico cambia después de cada clic atendido: así la casilla clicada
             # no queda "seleccionada" y volver a pulsarla (o pulsar la misma tras cerrar la
             # ventana) cuenta como un clic nuevo y no como "quitar la selección".
@@ -3087,8 +3106,8 @@ with tab_p:
                     "*Hardware* y *Acceso / MOS* cuando haya datos de HW completo y MOS.\n"
                     "- **RFIC NOK** (el resto), con este orden de prioridad:\n"
                     "  - **Aval Cosite**: la carga está en Cosite.\n"
-                    "  - **Construcción TSS**: sin TSS cargado.\n"
-                    "  - **En validación TSS**: TSS cargado pero sin aprobar.\n"
+                    "  - **Pendiente carga TSS**: sin TSS cargado.\n"
+                    "  - **TSS pendientes**: TSS cargado pero sin aprobar.\n"
                     "  - **Transmisión**: TSS ok y CW Lista, sin Orden Tx.\n"
                     "  - Cajas extra que solo aparecen si tienen sitios: **Obra civil** (TSS ok sin "
                     "CW Lista), **Carga negada** y **Otros**.")
