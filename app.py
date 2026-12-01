@@ -1921,12 +1921,13 @@ with st.sidebar:
                 if _nuevos_sit:
                     with st.expander(f"Ver los {len(_nuevos_sit)} nuevos"):
                         st.write(", ".join(_nuevos_sit))
-                st.button("📢 Guardar sitios", key="btn_guardar_sit", on_click=cb_guardar_sitios,
-                          width="stretch",
-                          help="Suma a la lista guardada los nombres pegados que no estaban y deja el "
-                               "cuadro vacío para los siguientes. No toca los demás datos.")
             elif not _sit_guardados:
                 st.caption("Pega los nombres para empezar.")
+            st.button("📢 Guardar sitios", key="btn_guardar_sit", on_click=cb_guardar_sitios,
+                      width="stretch", disabled=not _pegados,
+                      help="Suma a la lista guardada los nombres pegados que no estaban y deja el "
+                           "cuadro vacío para los siguientes. No toca los demás datos. "
+                           "Se activa cuando hay nombres pegados.")
         elif _mostrar_carg:
             f_sitios = st.file_uploader("Lista de sitios (.csv, .txt, .xlsx)",
                                         type=["csv", "txt", "xlsx", "xlsm"], key="up_sitios")
