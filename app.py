@@ -1778,7 +1778,25 @@ def pantalla_concepto_tss():
 PANTALLA_DASH = "📊 Dashboard Modernización"
 PANTALLA_TSS = "📨 Concepto TSS"
 with st.sidebar:
-    pantalla = st.radio("Pantalla", [PANTALLA_DASH, PANTALLA_TSS], key="pantalla")
+    # El selector de pantalla se dibuja como dos botones grandes (la opción activa en rojo)
+    st.markdown("""<style>
+    .st-key-pantalla [role="radiogroup"]{gap:.55rem;flex-direction:column}
+    .st-key-pantalla label[data-baseweb="radio"]{
+        width:100%;margin:0;padding:.95rem 1.1rem;border-radius:14px;cursor:pointer;
+        border:2px solid rgba(128,128,128,.35);background:rgba(128,128,128,.07);
+        transition:background .15s,border-color .15s,transform .05s}
+    .st-key-pantalla label[data-baseweb="radio"]:hover{
+        border-color:#e2231a;background:rgba(226,35,26,.10)}
+    .st-key-pantalla label[data-baseweb="radio"]:active{transform:scale(.985)}
+    .st-key-pantalla label[data-baseweb="radio"] > div:first-child{display:none}
+    .st-key-pantalla label[data-baseweb="radio"] p{
+        font-size:1.2rem !important;font-weight:700 !important;line-height:1.25;margin:0}
+    .st-key-pantalla label[data-baseweb="radio"]:has(input:checked){
+        background:#e2231a;border-color:#e2231a;box-shadow:0 3px 10px rgba(226,35,26,.35)}
+    .st-key-pantalla label[data-baseweb="radio"]:has(input:checked) p{color:#fff !important}
+    </style>""", unsafe_allow_html=True)
+    pantalla = st.radio("Pantalla", [PANTALLA_DASH, PANTALLA_TSS], key="pantalla",
+                        label_visibility="collapsed")
 ES_ADMIN = es_administrador()
 SIT_PC = "📁 Archivo del PC (Excel/CSV)"
 SIT_PEGAR = "✍️ Agregar sitios (pegar nombres)"
