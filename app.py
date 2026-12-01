@@ -1374,30 +1374,18 @@ def es_administrador() -> bool:
 
 
 def bloque_publicar(entradas: dict, extra: dict):
-    """Botones de publicación (solo administradores)."""
+    """Respaldo de los datos guardados (solo administradores). Los archivos de RF, baseline, SPI y
+    Concepto TSS los actualiza el agente del computador; la lista de sitios se guarda con el botón
+    «Guardar sitios»."""
     with st.sidebar:
-        st.header("📢 Publicar")
         meta = pub_meta()
-        if meta.get("publicado"):
-            st.caption(f"Publicado el {meta['publicado']}. Quien abra el enlace verá estos datos "
-                       "sin subir nada.")
-        if entradas and st.button("📢 Publicar para todos", key="btn_publicar", width="stretch",
-                     help="Guarda los archivos actuales en el servidor para que cualquiera que "
-                          "abra el enlace vea la información sin subir archivos."):
-            aviso = pub_guardar(entradas, extra)
-            st.success("Publicado. Ya lo ven todos los que abran el enlace.")
-            if aviso:
-                st.warning("Quedó en la memoria de la app, pero no pude escribir en disco "
-                           f"({aviso}).")
         if meta.get("archivos"):
+            st.header("📦 Respaldo")
             st.download_button(
                 "⬇️ Paquete para GitHub (.zip)", pub_zip(), file_name="datos_publicados.zip",
                 mime="application/zip", key="dl_pub_zip",
                 help="Descomprime y sube la carpeta datos_publicados a tu repositorio de GitHub: "
                      "así la información se conserva aunque la app se reinicie.")
-            if st.button("🗑️ Quitar datos publicados", key="btn_quitar_pub", width="stretch"):
-                pub_borrar()
-                st.rerun()
 
 
 # ---------------------------------------------------------------------------
@@ -1792,6 +1780,54 @@ PANTALLA_TSS = "📨 Concepto TSS"
 with st.sidebar:
     pantalla = st.radio("Pantalla", [PANTALLA_DASH, PANTALLA_TSS], key="pantalla")
 ES_ADMIN = es_administrador()
+SIT_PC = "📁 Archivo del PC (Excel/CSV)"
+SIT_PEGAR = "✍️ Agregar sitios (pegar nombres)"
+
+
+def _sitios_guardados_actuales():
+    sp = pub_archivo("sitios")
+    if sp is None:
+        return []
+    try:
+        return limpiar_sitios(list(leer_lista(sp.getvalue(), sp.name)))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def cb_guardar_sitios():
+    """Suma los nombres pegados a la lista guardada (se ejecuta al pulsar el botón)."""
+    guardados = _sitios_guardados_actuales()
+    pegados = limpiar_sitios(st.session_state.get("txt_sitios", "").splitlines())
+    union = limpiar_sitios(guardados + pegados)
+    aviso = pub_guardar({"sitios": ("sitios.txt", "\n".join(union).encode("utf-8"))}, {})
+    st.session_state["txt_sitios"] = ""
+    st.session_state["_sit_flash"] = (f"Guardé {len(union) - len(guardados)} sitio(s) nuevo(s). "
+                                      f"La lista guardada ahora tiene {len(union)}."
+                                      + (f" (Aviso: {aviso})" if aviso else ""))
+
+
+BORRAR_ELEGIDOS = "Solo los que elija"
+BORRAR_TODOS = "Todos los sitios guardados"
+
+
+def cb_quitar_sitios():
+    """Borra de la lista guardada los sitios elegidos, o todos (con confirmación)."""
+    guardados = _sitios_guardados_actuales()
+    if st.session_state.get("sit_borrar_modo") == BORRAR_TODOS:
+        if not st.session_state.get("sit_borrar_conf"):
+            return
+        quedan = []
+    else:
+        quitar = {_plano(x) for x in st.session_state.get("sit_quitar", [])}
+        quedan = [x for x in guardados if _plano(x) not in quitar]
+    aviso = pub_guardar({"sitios": ("sitios.txt", "\n".join(quedan).encode("utf-8"))}, {})
+    st.session_state["sit_quitar"] = []
+    st.session_state["sit_borrar_conf"] = False
+    st.session_state["_sit_flash"] = (f"Borré {len(guardados) - len(quedan)} sitio(s). "
+                                      f"La lista guardada ahora tiene {len(quedan)}."
+                                      + (f" (Aviso: {aviso})" if aviso else ""))
+
+
 try:
     _AGENTE = bool(gh_cfg() and st.secrets.get("AGENTE_PC", False))
 except Exception:  # noqa: BLE001
@@ -1817,6 +1853,9 @@ with st.sidebar:
         st.caption("⚠️ = el archivo tiene 2 días o más. «Fecha» es la del archivo en el computador "
                    "de quien administra; «Última actualización» es cuándo se envió a la app.")
 if _clic_actualizar:
+    # Si hay nombres pegados, se guardan en la lista y el cuadro queda vacío para los siguientes
+    if st.session_state.get("fuente_sitios") == SIT_PEGAR and st.session_state.get("txt_sitios", "").strip():
+        cb_guardar_sitios()
     solicitar_actualizacion()
 if pantalla == PANTALLA_TSS:
     pantalla_concepto_tss()
@@ -1824,43 +1863,8 @@ if pantalla == PANTALLA_TSS:
 
 MODO_ARCHIVOS = "Lista de sitios + RF + baseline"
 MODO_EXCEL = "Excel completo de control"
-SIT_PC = "📁 Archivo del PC (Excel/CSV)"
-SIT_PEGAR = "✍️ Agregar sitios (pegar nombres)"
 FUENTE_RECALC = "Recalculado (corregido)"
 FUENTE_EXCEL = "Resumen del Excel"
-
-def _sitios_guardados_actuales():
-    sp = pub_archivo("sitios")
-    if sp is None:
-        return []
-    try:
-        return limpiar_sitios(list(leer_lista(sp.getvalue(), sp.name)))
-    except Exception:  # noqa: BLE001
-        return []
-
-
-def cb_guardar_sitios():
-    """Suma los nombres pegados a la lista guardada (se ejecuta al pulsar el botón)."""
-    guardados = _sitios_guardados_actuales()
-    pegados = limpiar_sitios(st.session_state.get("txt_sitios", "").splitlines())
-    union = limpiar_sitios(guardados + pegados)
-    aviso = pub_guardar({"sitios": ("sitios.txt", "\n".join(union).encode("utf-8"))}, {})
-    st.session_state["txt_sitios"] = ""
-    st.session_state["_sit_flash"] = (f"Guardé {len(union) - len(guardados)} sitio(s) nuevo(s). "
-                                      f"La lista guardada ahora tiene {len(union)}."
-                                      + (f" (Aviso: {aviso})" if aviso else ""))
-
-
-def cb_quitar_sitios():
-    quitar = {_plano(x) for x in st.session_state.get("sit_quitar", [])}
-    guardados = _sitios_guardados_actuales()
-    quedan = [x for x in guardados if _plano(x) not in quitar]
-    aviso = pub_guardar({"sitios": ("sitios.txt", "\n".join(quedan).encode("utf-8"))}, {})
-    st.session_state["sit_quitar"] = []
-    st.session_state["_sit_flash"] = (f"Quité {len(guardados) - len(quedan)} sitio(s). "
-                                      f"La lista guardada ahora tiene {len(quedan)}."
-                                      + (f" (Aviso: {aviso})" if aviso else ""))
-
 
 _pub = pub_meta()
 _arch_pub = _pub.get("archivos", {})
@@ -1917,10 +1921,10 @@ with st.sidebar:
                 if _nuevos_sit:
                     with st.expander(f"Ver los {len(_nuevos_sit)} nuevos"):
                         st.write(", ".join(_nuevos_sit))
-                if _nuevos_sit:
-                    st.button(f"💾 Guardar los {len(_nuevos_sit)} nuevos en la lista", key="btn_guardar_sit",
-                              on_click=cb_guardar_sitios, width="stretch",
-                              help="Los suma a la lista guardada para no volver a pegarlos.")
+                st.button("📢 Guardar sitios", key="btn_guardar_sit", on_click=cb_guardar_sitios,
+                          width="stretch",
+                          help="Suma a la lista guardada los nombres pegados que no estaban y deja el "
+                               "cuadro vacío para los siguientes. No toca los demás datos.")
             elif not _sit_guardados:
                 st.caption("Pega los nombres para empezar.")
         elif _mostrar_carg:
@@ -1933,10 +1937,17 @@ with st.sidebar:
         else:
             st.warning("No hay una lista de sitios guardada. Elige «Agregar sitios» y pega los nombres.")
         if _sit_guardados and modo_arch:
-            with st.expander("🗑️ Quitar sitios de la lista guardada"):
-                st.multiselect("Sitios a quitar", _sit_guardados, key="sit_quitar")
-                st.button("Quitar los elegidos", key="btn_quitar_sit", on_click=cb_quitar_sitios,
-                          width="stretch")
+            with st.expander("🗑️ Borrar sitios"):
+                _modo_b = st.radio("¿Qué quieres borrar?", [BORRAR_ELEGIDOS, BORRAR_TODOS],
+                                   key="sit_borrar_modo")
+                if _modo_b == BORRAR_TODOS:
+                    _ok_b = st.checkbox(f"Sí, borrar los {len(_sit_guardados)} sitios guardados",
+                                        key="sit_borrar_conf")
+                else:
+                    st.multiselect("Sitios a borrar", _sit_guardados, key="sit_quitar")
+                    _ok_b = bool(st.session_state.get("sit_quitar"))
+                st.button("🗑️ Borrar sitios", key="btn_quitar_sit", on_click=cb_quitar_sitios,
+                          width="stretch", disabled=not _ok_b)
     if modo_arch and _mostrar_carg:
         f_rf = st.file_uploader("2 · Export de RF (.xls, .xlsx, .csv, .htm, .html)",
                                 type=["xlsx", "xlsm", "xls", "csv", "htm", "html"], key="up_rf")
