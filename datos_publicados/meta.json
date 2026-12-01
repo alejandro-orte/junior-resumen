@@ -1,1 +1,43 @@
-{}
+{
+ "archivos": {
+  "rf": "rf.xls",
+  "baseline": "baseline.xls",
+  "concepto": "concepto.xls",
+  "spi": "spi.xlsx"
+ },
+ "versiones": {
+  "rf": "06044e796f",
+  "baseline": "98f5e03fbd",
+  "concepto": "6a555e3393",
+  "spi": "df45e755a9"
+ },
+ "origen": {
+  "rf": {
+   "archivo": "PlanBSS01120905.xls",
+   "modificado": "01/12/2026 09:05"
+  },
+  "baseline": {
+   "archivo": "BaseLine30111134.xls",
+   "modificado": "30/11/2026 11:34"
+  },
+  "concepto": {
+   "archivo": "PlanBSS01120906.xls",
+   "modificado": "01/12/2026 09:06"
+  },
+  "spi": {
+   "archivo": "SPI LTE Sitios Existentes 2026_W47.xlsx",
+   "modificado": "27/11/2026 23:30"
+  }
+ },
+ "subidos": {
+  "rf": "01/12/2026 15:27",
+  "baseline": "01/12/2026 15:28",
+  "concepto": "01/12/2026 15:28",
+  "spi": "01/12/2026 15:28"
+ },
+ "modo": "archivos",
+ "proyecto": "MODERNIZACION_2026",
+ "region": "R4",
+ "publicado": "01/12/2026 15:28",
+ "solicitud": "7e541b8459"
+}
