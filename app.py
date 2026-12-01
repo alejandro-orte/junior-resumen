@@ -2765,6 +2765,52 @@ def degradado(hex_: str, n: int) -> list:
     return salida
 
 
+@st.cache_data(show_spinner=False)
+def chip_degradado(activo: bool, aspecto: float) -> str:
+    """Píldora con degradé (PNG transparente) para el selector de región del árbol."""
+    from PIL import Image, ImageDraw, ImageFilter
+    S = 3
+    H = 64
+    W = int(round(H * max(aspecto, 2.0)))
+    w, h = W * S, H * S
+    marg = 3 * S
+    caja = (marg, marg, w - marg, h - marg)
+    radio = (h - 2 * marg) // 2
+    mascara = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mascara).rounded_rectangle(caja, radius=radio, fill=255)
+    t = np.linspace(0, 1, h, dtype="float32")[:, None]
+    if activo:
+        arriba, abajo = np.array([255, 92, 78], "float32"), np.array([176, 18, 14], "float32")
+        grad = arriba * (1 - t) + abajo * t
+        alfa = np.full((h, 1), 255, "float32")
+        borde, grosor = (255, 255, 255, 235), 2 * S
+    else:
+        arriba, abajo = np.array([255, 255, 255], "float32"), np.array([210, 170, 172], "float32")
+        grad = arriba * (1 - t) + abajo * t
+        alfa = (0.20 * (1 - t) + 0.04 * t) * 255
+        borde, grosor = (255, 255, 255, 105), int(1.5 * S)
+    rgb = np.repeat(grad[:, None, :], w, axis=1).reshape(h, w, 3)
+    a_ = np.repeat(alfa[:, None, :], w, axis=1).reshape(h, w)
+    img = Image.fromarray(np.dstack([rgb, a_]).astype("uint8"), "RGBA")
+    # brillo suave en la mitad superior
+    brillo = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(brillo).rounded_rectangle(
+        (marg + 3 * S, marg + 2 * S, w - marg - 3 * S, h // 2), radius=radio // 2,
+        fill=70 if activo else 28)
+    brillo = brillo.filter(ImageFilter.GaussianBlur(5 * S))
+    luz = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    luz.putalpha(brillo)
+    img = Image.alpha_composite(img, luz)
+    # recorte a la píldora y borde
+    alfa_final = Image.composite(img.getchannel("A"), Image.new("L", (w, h), 0), mascara)
+    img.putalpha(alfa_final)
+    ImageDraw.Draw(img).rounded_rectangle(caja, radius=radio, outline=borde, width=grosor)
+    img = img.resize((W, H), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
 def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_nok,
                regiones=(), region_sel="Todas", escala=1.0, logo_uri=None, spi_uri=None,
                divisiones=None):
@@ -2826,6 +2872,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             codo(PAD[1], yp, 58.5, HIJO[0] - 0.4, yh, COL[nm])
 
     # Tarjetas
+    imgs_chip = []
     xs_clic, ys_clic, claves_clic, textos = [], [], [], []
     for clave, etq, n, x0, x1, y, tam in nodos:
         col = COL.get(clave, GRIS)
@@ -2883,29 +2930,6 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             xs_clic.append(fx); ys_clic.append(y); claves_clic.append(clave)
             textos.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
 
-    # Nombre de la región que se está viendo, sobre la caja Meta
-    if con_chips:
-        nombre_reg = "Todas las regiones" if region_sel == "Todas" else region_sel
-        hb = 1.5                                   # alto de la etiqueta (unidades y)
-        yb0 = y_meta + h / 2 + 0.55                # base, con un pequeño espacio sobre Meta
-        ya_, yb_ = yb0, yb0 + hb
-        x0_, x1_ = META[0], META[1]
-        formas.append(dict(
-            type="path", layer="below",
-            path=(f"M {x0_ + rx},{ya_} L {x1_ - rx},{ya_} Q {x1_},{ya_} {x1_},{ya_ + ry} "
-                  f"L {x1_},{yb_ - ry} Q {x1_},{yb_} {x1_ - rx},{yb_} L {x0_ + rx},{yb_} "
-                  f"Q {x0_},{yb_} {x0_},{yb_ - ry} L {x0_},{ya_ + ry} Q {x0_},{ya_} {x0_ + rx},{ya_} Z"),
-            fillcolor="#e2231a", line=dict(color="#ffffff", width=2)))
-        yc_ = (ya_ + yb_) / 2
-        hb_px = hb * px_y
-        anot.append(dict(x=(x0_ + x1_) / 2, y=yc_, yshift=0.24 * hb_px, text="<b>REGIÓN</b>",
-                         showarrow=False, font=dict(size=min(13 * escala, 0.2 * hb_px), color="#ffd2cf"),
-                         xanchor="center", yanchor="middle"))
-        tam_reg = min(24, 190 / (0.58 * max(len(nombre_reg), 1))) * escala
-        anot.append(dict(x=(x0_ + x1_) / 2, y=yc_, yshift=-0.14 * hb_px, text=f"<b>{nombre_reg}</b>",
-                         showarrow=False, font=dict(size=min(tam_reg, 0.34 * hb_px), color="#ffffff"),
-                         xanchor="center", yanchor="middle"))
-
     # Selector de región dentro del gráfico (casillas clicables)
     if con_chips:
         regs = ["Todas"] + list(regiones)
@@ -2920,13 +2944,10 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             x0 = x_ini + k * (ancho + sep)
             x1 = x0 + ancho
             activo = rg == region_sel
-            formas.append(dict(
-                type="path", layer="below",
-                path=(f"M {x0 + rxc},{ya} L {x1 - rxc},{ya} Q {x1},{ya} {x1},{yc} "
-                      f"Q {x1},{yb} {x1 - rxc},{yb} L {x0 + rxc},{yb} Q {x0},{yb} {x0},{yc} "
-                      f"Q {x0},{ya} {x0 + rxc},{ya} Z"),
-                fillcolor="#e2231a" if activo else "rgba(255,255,255,.07)",
-                line=dict(color="#ffffff" if activo else "rgba(255,255,255,.4)", width=2 if activo else 1.4)))
+            imgs_chip.append(dict(
+                source=chip_degradado(activo, round((ancho * 11.0 * escala) / (hch * px_y) * 2) / 2),
+                xref="x", yref="y", x=x0 - 0.25, y=yb + 0.03, sizex=ancho + 0.5, sizey=hch + 0.06,
+                xanchor="left", yanchor="top", sizing="stretch", layer="above", opacity=1))
             etq_r = "Todas" if rg == "Todas" else rg.replace("Bogota ", "").replace("Bogotá ", "")
             anot.append(dict(x=(x0 + x1) / 2, y=yc, text=f"<b>{etq_r}</b>", showarrow=False,
                              font=dict(size=16 * escala, color="#ffffff" if activo else "#d9c9cb"),
@@ -2958,6 +2979,8 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         showlegend=False, hoverlabel=dict(bgcolor="#2a1a1d", font_size=14, font_color="#ffffff"),
         xaxis=dict(visible=False, range=[0, 100], fixedrange=True),
         yaxis=dict(visible=False, range=[0.15, y_top], fixedrange=True))
+    for _im in imgs_chip:
+        fig.add_layout_image(_im)
     if logo_uri:
         # El logo va en la esquina inferior izquierda, debajo de la caja Meta
         uri, aspecto = logo_uri
