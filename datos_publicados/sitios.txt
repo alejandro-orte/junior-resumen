@@ -53,3 +53,19 @@ BOG.Maria Paz
 CUN.Madrid-6
 BOG.Calle 80 Siberia
 BOG.La Esperanza Norte:P3
+BOG.Jardines
+BOG.RB Techo
+CHI.Andres Cdr
+BOG.Venecia-3
+BOG.La LibertadP-2
+BOG.Hospital Bosa-1
+BOG.Exito Fontibon
+BOG.San Lorenzo:H1
+BOG.Tunal-2
+SOA.Ciudad Verde-1
+SOA.Los Olivares
+BOG.Calle 100-3
+BOG.Portal Suba
+CHI.San Jose
+CUN.Rosal Coliseo
+BOG.Inem Kennedy-2
