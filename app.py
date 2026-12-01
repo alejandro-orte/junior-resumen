@@ -893,7 +893,7 @@ def obtener_lista(ver, terr_sel, modo):
         d = d[d["Estado carga"] == ver[len(PREFIJO_CARGA):]]
         titulo_lista = ver
     elif ver.startswith(PREFIJO_PRES):
-        clave_p = ver[len(PREFIJO_PRES):]
+        clave_p, _, sub_p = ver[len(PREFIJO_PRES):].partition("::")
         inc = st.session_state.get("_pres_incluir")
         if inc and "Caja presentación" in d.columns:
             d = d[d["Caja presentación"].isin(inc)]
@@ -903,7 +903,9 @@ def obtener_lista(ver, terr_sel, modo):
             d = d[d["Caja presentación"] == clave_p]
         if clave_p == "Pendiente de instalar" and "Estado carga" in d.columns:
             d = d.assign(**{"Claro / Cosite": np.where(d["Estado carga"] == "Cosite", "Cosite", "Claro")})
-        titulo_lista = ver
+            if sub_p in ("Claro", "Cosite"):
+                d = d[d["Claro / Cosite"] == sub_p]
+        titulo_lista = PREFIJO_PRES + clave_p + (f" · {sub_p}" if sub_p else "")
     else:
         clave = _norm(ver)
         if "ok_" + clave in d.columns:
@@ -2856,12 +2858,27 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                              xanchor="right", yanchor="middle"))
         if clave in divisiones:
             n_cl, n_co = divisiones[clave]
-            anot.append(dict(x=x1 - 8.6, y=y, yshift=0.14 * h_px, showarrow=False,
-                             text=(f"<span style='color:#d9cfd0'>Claro</span> <b>{n_cl:,}</b>"
-                                   f"  ·  <span style='color:#2fc3e8'>Cosite</span> "
-                                   f"<b style='color:#2fc3e8'>{n_co:,}</b>"),
-                             font=dict(size=min(13 * escala, 0.2 * h_px), color="#ffffff"),
-                             xanchor="right", yanchor="middle"))
+            fs = min(13 * escala, 0.21 * h_px)
+            pad = 3
+            ppu = 11.0 * escala if escala else 11.0        # píxeles por unidad horizontal (aprox.)
+            yp = -0.2 * h_px                                 # misma fila que la etiqueta de la tarjeta
+            ancho_p = {}
+            for sub, n_sub, col_t, col_f, col_b in (
+                    ("Cosite", n_co, "#2fc3e8", "rgba(47,195,232,.16)", "rgba(47,195,232,.85)"),
+                    ("Claro", n_cl, "#ffffff", "rgba(255,255,255,.12)", "rgba(255,255,255,.45)")):
+                txt_plano = f"{sub} {n_sub:,}"
+                w_px = len(txt_plano) * 0.62 * fs + 2 * (pad + 1) + 6
+                ancho_p[sub] = w_px
+                corrido = 0 if sub == "Cosite" else ancho_p["Cosite"] + 8
+                anot.append(dict(
+                    x=x1 - 1.2, y=y, yshift=yp, xshift=-corrido, showarrow=False,
+                    text=f"{sub}  <b>{n_sub:,}</b>", font=dict(size=fs, color=col_t),
+                    bgcolor=col_f, bordercolor=col_b, borderwidth=1, borderpad=pad,
+                    xanchor="right", yanchor="middle"))
+                # zona clicable de la píldora (centro aproximado)
+                cx = x1 - 1.2 - (corrido + w_px / 2) / ppu
+                xs_clic.append(cx); ys_clic.append(y - 0.2 * h); claves_clic.append(f"{clave}::{sub}")
+                textos.append(f"<b>{clave} · {sub}</b><br>{n_sub:,} sitios")
         for fx in (x0 + 0.2 * (x1 - x0), (x0 + x1) / 2, x0 + 0.8 * (x1 - x0)):
             xs_clic.append(fx); ys_clic.append(y); claves_clic.append(clave)
             textos.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
