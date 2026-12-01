@@ -2778,19 +2778,23 @@ def chip_degradado(activo: bool, aspecto: float) -> str:
     radio = (h - 2 * marg) // 2
     mascara = Image.new("L", (w, h), 0)
     ImageDraw.Draw(mascara).rounded_rectangle(caja, radius=radio, fill=255)
-    t = np.linspace(0, 1, h, dtype="float32")[:, None]
+    t = np.linspace(0, 1, h, dtype="float32")[:, None]          # vertical (arriba → abajo)
+    u = np.linspace(0, 1, w, dtype="float32")[None, :]          # horizontal (izquierda → derecha)
     if activo:
-        arriba, abajo = np.array([255, 92, 78], "float32"), np.array([176, 18, 14], "float32")
-        grad = arriba * (1 - t) + abajo * t
-        alfa = np.full((h, 1), 255, "float32")
+        # degradé bien visible de izquierda a derecha: naranja-rojo → rojo → granate, con sombra abajo
+        c1, c2, c3 = (np.array(c, "float32") for c in ((255, 106, 64), (222, 34, 28), (120, 8, 16)))
+        mezcla = np.where(u < 0.5, (u / 0.5), ((u - 0.5) / 0.5))[..., None]
+        base_h = np.where((u < 0.5)[..., None], c1 * (1 - mezcla) + c2 * mezcla, c2 * (1 - mezcla) + c3 * mezcla)
+        sombra = (1 - 0.30 * t)[:, :, None]                      # abajo ~30 % más oscuro
+        rgb = np.clip(base_h * sombra, 0, 255)
+        a_ = np.full((h, w), 255, "float32")
         borde, grosor = (255, 255, 255, 235), 2 * S
     else:
-        arriba, abajo = np.array([255, 255, 255], "float32"), np.array([210, 170, 172], "float32")
-        grad = arriba * (1 - t) + abajo * t
-        alfa = (0.20 * (1 - t) + 0.04 * t) * 255
+        c1, c2 = np.array([255, 255, 255], "float32"), np.array([205, 150, 154], "float32")
+        mezcla = u[..., None]
+        rgb = (c1 * (1 - mezcla) + c2 * mezcla) * np.ones((h, 1, 1), "float32")
+        a_ = np.broadcast_to((0.20 * (1 - t) + 0.04 * t) * 255, (h, w)).astype("float32")
         borde, grosor = (255, 255, 255, 105), int(1.5 * S)
-    rgb = np.repeat(grad[:, None, :], w, axis=1).reshape(h, w, 3)
-    a_ = np.repeat(alfa[:, None, :], w, axis=1).reshape(h, w)
     img = Image.fromarray(np.dstack([rgb, a_]).astype("uint8"), "RGBA")
     # brillo suave en la mitad superior
     brillo = Image.new("L", (w, h), 0)
