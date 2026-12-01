@@ -3,13 +3,15 @@
   "rf": "rf.xls",
   "baseline": "baseline.xls",
   "concepto": "concepto.xls",
-  "spi": "spi.xlsx"
+  "spi": "spi.xlsx",
+  "sitios": "sitios.txt"
  },
  "versiones": {
   "rf": "06044e796f",
   "baseline": "98f5e03fbd",
   "concepto": "6a555e3393",
-  "spi": "df45e755a9"
+  "spi": "df45e755a9",
+  "sitios": "97795d9dd8"
  },
  "origen": {
   "rf": {
@@ -33,11 +35,13 @@
   "rf": "01/12/2026 15:27",
   "baseline": "01/12/2026 15:28",
   "concepto": "01/12/2026 15:28",
-  "spi": "01/12/2026 15:28"
+  "spi": "01/12/2026 15:28",
+  "sitios": "01/12/2026 15:41"
  },
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "01/12/2026 15:29",
- "solicitud": "05857a08f2"
+ "publicado": "01/12/2026 15:41",
+ "solicitud": "05857a08f2",
+ "sitios_manual": true
 }
