@@ -6,15 +6,15 @@
   "spi": "spi.xlsx"
  },
  "versiones": {
-  "rf": "f6d4a1ceb6",
+  "rf": "06044e796f",
   "baseline": "98f5e03fbd",
   "concepto": "05213b08d0",
   "spi": "df45e755a9"
  },
  "origen": {
   "rf": {
-   "archivo": "PlanBSS30111132.xls",
-   "modificado": "30/11/2026 11:32"
+   "archivo": "PlanBSS01120905.xls",
+   "modificado": "01/12/2026 09:05"
   },
   "baseline": {
    "archivo": "BaseLine30111134.xls",
@@ -32,11 +32,11 @@
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "01/12/2026 08:58",
- "solicitud": "ceca83e683",
+ "publicado": "01/12/2026 09:06",
+ "solicitud": "0d44a5bd6e",
  "subidos": {
   "concepto": "30/11/2026 14:09",
-  "rf": "30/11/2026 14:09",
+  "rf": "01/12/2026 09:06",
   "baseline": "30/11/2026 14:09"
  }
 }
