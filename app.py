@@ -1254,6 +1254,8 @@ def pub_guardar(entradas: dict, extra: dict):
         meta["archivos"][clave] = guardado
         meta["versiones"][clave] = hashlib.sha1(datos).hexdigest()[:10]
         meta["subidos"][clave] = _ahora()
+        if clave == "sitios":
+            meta["sitios_manual"] = True   # el agente no debe pisar la lista guardada desde la app
         meta.setdefault("origen", {}).pop(clave, None)   # subido a mano: no hay fecha de archivo del PC
         try:
             if cfg:
@@ -1823,9 +1825,42 @@ if pantalla == PANTALLA_TSS:
 MODO_ARCHIVOS = "Lista de sitios + RF + baseline"
 MODO_EXCEL = "Excel completo de control"
 SIT_PC = "📁 Archivo del PC (Excel/CSV)"
-SIT_PEGAR = "✍️ Pegar los nombres aquí"
+SIT_PEGAR = "✍️ Agregar sitios (pegar nombres)"
 FUENTE_RECALC = "Recalculado (corregido)"
 FUENTE_EXCEL = "Resumen del Excel"
+
+def _sitios_guardados_actuales():
+    sp = pub_archivo("sitios")
+    if sp is None:
+        return []
+    try:
+        return limpiar_sitios(list(leer_lista(sp.getvalue(), sp.name)))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def cb_guardar_sitios():
+    """Suma los nombres pegados a la lista guardada (se ejecuta al pulsar el botón)."""
+    guardados = _sitios_guardados_actuales()
+    pegados = limpiar_sitios(st.session_state.get("txt_sitios", "").splitlines())
+    union = limpiar_sitios(guardados + pegados)
+    aviso = pub_guardar({"sitios": ("sitios.txt", "\n".join(union).encode("utf-8"))}, {})
+    st.session_state["txt_sitios"] = ""
+    st.session_state["_sit_flash"] = (f"Guardé {len(union) - len(guardados)} sitio(s) nuevo(s). "
+                                      f"La lista guardada ahora tiene {len(union)}."
+                                      + (f" (Aviso: {aviso})" if aviso else ""))
+
+
+def cb_quitar_sitios():
+    quitar = {_plano(x) for x in st.session_state.get("sit_quitar", [])}
+    guardados = _sitios_guardados_actuales()
+    quedan = [x for x in guardados if _plano(x) not in quitar]
+    aviso = pub_guardar({"sitios": ("sitios.txt", "\n".join(quedan).encode("utf-8"))}, {})
+    st.session_state["sit_quitar"] = []
+    st.session_state["_sit_flash"] = (f"Quité {len(guardados) - len(quedan)} sitio(s). "
+                                      f"La lista guardada ahora tiene {len(quedan)}."
+                                      + (f" (Aviso: {aviso})" if aviso else ""))
+
 
 _pub = pub_meta()
 _arch_pub = _pub.get("archivos", {})
@@ -1848,26 +1883,60 @@ with st.sidebar:
                    + (". Si subes archivos nuevos, se usan en vez de los publicados."
                       if ES_ADMIN else "."))
     fuente_sitios = SIT_PC
+    _sit_guardados = []
     if modo_arch:
         _sit_pub = "sitios" in _arch_pub
+        if _sit_pub:
+            try:
+                _sp0 = pub_archivo("sitios")
+                _sit_guardados = (limpiar_sitios(list(leer_lista(_sp0.getvalue(), _sp0.name)))
+                                  if _sp0 is not None else [])
+            except Exception:  # noqa: BLE001
+                _sit_guardados = []
         fuente_sitios = st.radio(
             "1 · ¿De dónde salen los sitios?", [SIT_PC, SIT_PEGAR], key="fuente_sitios",
             index=0 if (_sit_pub or not _hay_pub) else 1,
-            help="• Archivo del PC: el Excel/CSV con la lista de sitios (el publicado desde el "
-                 "computador, o uno que subas si eres administrador).\n"
-                 "• Pegar: escribe o pega los nombres, uno por línea. Solo vale para esta sesión.")
+            help="• Lista guardada: los sitios que ya quedaron guardados en la app (o un archivo del PC "
+                 "si eres administrador). No hay que volver a pegarlos.\n"
+                 "• Agregar sitios: pega los nombres nuevos. La app te dice cuáles ya estaban y cuáles "
+                 "no, los suma a la lista guardada y puedes guardarlos.")
+        _flash = st.session_state.pop("_sit_flash", None)
+        if _flash:
+            st.success(_flash)
         if fuente_sitios == SIT_PEGAR:
-            txt_sitios = st.text_area("Pega los nombres (uno por línea)", height=120,
-                                      key="txt_sitios")
+            st.text_area("Pega los nombres (uno por línea)", height=120, key="txt_sitios")
+            txt_sitios = st.session_state.get("txt_sitios", "")
+            _pegados = limpiar_sitios(txt_sitios.splitlines())
+            _claves_g = {_plano(x) for x in _sit_guardados}
+            _nuevos_sit = [x for x in _pegados if _plano(x) not in _claves_g]
+            if _sit_guardados:
+                st.caption(f"📋 Lista guardada: {len(_sit_guardados)} sitios.")
+            if _pegados:
+                st.caption(f"Pegaste {len(_pegados)}: {len(_pegados) - len(_nuevos_sit)} ya estaban · "
+                           f"**{len(_nuevos_sit)} nuevos**. Los nuevos ya cuentan en el tablero.")
+                if _nuevos_sit:
+                    with st.expander(f"Ver los {len(_nuevos_sit)} nuevos"):
+                        st.write(", ".join(_nuevos_sit))
+                if _nuevos_sit:
+                    st.button(f"💾 Guardar los {len(_nuevos_sit)} nuevos en la lista", key="btn_guardar_sit",
+                              on_click=cb_guardar_sitios, width="stretch",
+                              help="Los suma a la lista guardada para no volver a pegarlos.")
+            elif not _sit_guardados:
+                st.caption("Pega los nombres para empezar.")
         elif _mostrar_carg:
             f_sitios = st.file_uploader("Lista de sitios (.csv, .txt, .xlsx)",
                                         type=["csv", "txt", "xlsx", "xlsm"], key="up_sitios")
             if _sit_pub and f_sitios is None:
-                st.caption("Se usa la lista de sitios publicada desde el PC.")
+                st.caption(f"Se usa la lista guardada ({len(_sit_guardados)} sitios).")
         elif _sit_pub:
-            st.caption("Se usa la lista de sitios publicada desde el PC.")
+            st.caption(f"Se usa la lista guardada ({len(_sit_guardados)} sitios).")
         else:
-            st.warning("No hay una lista de sitios publicada. Pega los nombres.")
+            st.warning("No hay una lista de sitios guardada. Elige «Agregar sitios» y pega los nombres.")
+        if _sit_guardados and modo_arch:
+            with st.expander("🗑️ Quitar sitios de la lista guardada"):
+                st.multiselect("Sitios a quitar", _sit_guardados, key="sit_quitar")
+                st.button("Quitar los elegidos", key="btn_quitar_sit", on_click=cb_quitar_sitios,
+                          width="stretch")
     if modo_arch and _mostrar_carg:
         f_rf = st.file_uploader("2 · Export de RF (.xls, .xlsx, .csv, .htm, .html)",
                                 type=["xlsx", "xlsm", "xls", "csv", "htm", "html"], key="up_rf")
@@ -1930,7 +1999,7 @@ diferencias = []
 if modo_arch:
     _subidos = {"rf": f_rf, "baseline": f_bl}
     if fuente_sitios == SIT_PEGAR:
-        sitios = limpiar_sitios(txt_sitios.splitlines())
+        sitios = limpiar_sitios(list(_sit_guardados) + txt_sitios.splitlines())
     else:
         sitios = limpiar_sitios(list(leer_lista(f_sitios.getvalue(), f_sitios.name))) if f_sitios else []
         if not sitios and pub_archivo("sitios") is not None:
@@ -1947,7 +2016,7 @@ if modo_arch:
         st.stop()
     with st.sidebar:
         st.caption(f"✅ {len(sitios)} sitios en la lista"
-                   + (" (pegados)" if fuente_sitios == SIT_PEGAR else " (archivo)"))
+                   + (" (guardada + pegados)" if fuente_sitios == SIT_PEGAR else " (lista guardada)"))
     try:
         planes_disp = planes_disponibles(f_rf.getvalue(), f_rf.name, tuple(sitios))
     except Exception as e:  # noqa: BLE001
