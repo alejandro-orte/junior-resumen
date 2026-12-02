@@ -7,24 +7,24 @@
   "sitios": "sitios.txt"
  },
  "versiones": {
-  "rf": "06044e796f",
+  "rf": "ba697d9bf0",
   "baseline": "98f5e03fbd",
-  "concepto": "6a555e3393",
+  "concepto": "e7d7e42189",
   "spi": "df45e755a9",
   "sitios": "4475a532c2"
  },
  "origen": {
   "rf": {
-   "archivo": "PlanBSS01120905.xls",
-   "modificado": "01/12/2026 09:05"
+   "archivo": "PlanBSS02120732.xls",
+   "modificado": "02/12/2026 07:32"
   },
   "baseline": {
    "archivo": "BaseLine30111134.xls",
    "modificado": "30/11/2026 11:34"
   },
   "concepto": {
-   "archivo": "PlanBSS01120906.xls",
-   "modificado": "01/12/2026 09:06"
+   "archivo": "PlanBSS02120734.xls",
+   "modificado": "02/12/2026 07:34"
   },
   "spi": {
    "archivo": "SPI LTE Sitios Existentes 2026_W47.xlsx",
@@ -32,16 +32,16 @@
   }
  },
  "subidos": {
-  "rf": "01/12/2026 15:27",
+  "rf": "02/12/2026 08:40",
   "baseline": "01/12/2026 15:28",
-  "concepto": "01/12/2026 15:28",
+  "concepto": "02/12/2026 08:40",
   "spi": "01/12/2026 15:28",
   "sitios": "01/12/2026 15:43"
  },
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "01/12/2026 15:43",
- "solicitud": "acc83099f8",
+ "publicado": "02/12/2026 08:40",
+ "solicitud": "307b23464b",
  "sitios_manual": true
 }
