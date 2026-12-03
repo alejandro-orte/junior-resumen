@@ -2693,7 +2693,19 @@ def spi_leer(contenido: bytes, mes: int, region: str = "centro", hoja_pref: str 
                           "filas": {t: v for t, v in reg.items() if v is not None}})
         if not meses:
             raise ValueError(f"No encontré la regional «{region}» en la hoja «{h}».")
-        nums = [i for i, m in enumerate(MESES_ES) if any(_plano(x["mes"]) == m for x in meses)]
+        # El archivo trae todo el año: se muestra solo el trimestre del mes de hoy (Q4 = oct, nov, dic)
+        def _idx(nombre):
+            return next((i for i, m in enumerate(MESES_ES) if _plano(nombre) == m), None)
+        q = (mes - 1) // 3
+        del_trim = [m for m in meses if _idx(m["mes"]) is not None and _idx(m["mes"]) // 3 == q]
+        if del_trim:
+            # si un mes aparece repetido (p. ej. enero del año siguiente), solo cuenta la primera vez
+            vistos, unicos = set(), []
+            for m in del_trim:
+                if _plano(m["mes"]) not in vistos:
+                    vistos.add(_plano(m["mes"])); unicos.append(m)
+            meses = unicos
+        nums = [_idx(m["mes"]) for m in meses if _idx(m["mes"]) is not None]
         trimestre = f"Q{(min(nums) // 3) + 1}" if nums else ""
         actual = next((m["mes"] for m in meses if _plano(m["mes"]) == MESES_ES[mes - 1]), "")
         return {"trimestre": trimestre, "regional": regional, "proyecto": proyecto,
