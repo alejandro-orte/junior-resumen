@@ -2911,6 +2911,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     # Tarjetas
     imgs_chip = []
     xs_clic, ys_clic, claves_clic, textos = [], [], [], []
+    xs_p, ys_p, claves_p, textos_p = [], [], [], []      # marcadores pequeños (píldoras y zona alta)
     for clave, etq, n, x0, x1, y, tam in nodos:
         col = COL.get(clave, GRIS)
         ya, yb = y - h / 2, y + h / 2
@@ -2940,31 +2941,55 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                              showarrow=False, font=dict(size=min(21 * escala, 0.3 * h_px),
                                                         color="#ffffff"),
                              xanchor="right", yanchor="middle"))
+        zona_p_izq = x1 - 1.2                       # borde izquierdo de las píldoras (se calcula abajo)
         if clave in divisiones:
             n_cl, n_co = divisiones[clave]
             fs = min(13 * escala, 0.21 * h_px)
             pad = 3
             ppu = 11.0 * escala if escala else 11.0        # píxeles por unidad horizontal (aprox.)
-            yp = -0.2 * h_px                                 # misma fila que la etiqueta de la tarjeta
-            ancho_p = {}
+            yp = y - 0.2 * h                                 # misma fila que la etiqueta de la tarjeta
+            hp = 0.36                                        # alto de la píldora (unidades y)
+            gap_u = 8 / ppu
+            xr = x1 - 1.2                                    # borde derecho de las píldoras
             for sub, n_sub, col_t, col_f, col_b in (
                     ("Cosite", n_co, "#2fc3e8", "rgba(47,195,232,.16)", "rgba(47,195,232,.85)"),
                     ("Claro", n_cl, "#ffffff", "rgba(255,255,255,.12)", "rgba(255,255,255,.45)")):
-                txt_plano = f"{sub} {n_sub:,}"
-                w_px = len(txt_plano) * 0.62 * fs + 2 * (pad + 1) + 6
-                ancho_p[sub] = w_px
-                corrido = 0 if sub == "Cosite" else ancho_p["Cosite"] + 8
+                txt_plano = f"{sub}  {n_sub:,}"
+                wu = (len(txt_plano) * 0.62 * fs + 2 * (pad + 1) + 10) / ppu   # ancho en unidades x
+                xa_p, xb_p = xr - wu, xr
+                # la píldora se dibuja en coordenadas del gráfico: lo que se ve es lo que se pulsa
+                rxp, ryp = 6 * escala * 100 / 1400, 6 * escala / px_y
+                formas.append(dict(
+                    type="path", layer="below",
+                    path=(f"M {xa_p + rxp},{yp - hp / 2} L {xb_p - rxp},{yp - hp / 2} "
+                          f"Q {xb_p},{yp - hp / 2} {xb_p},{yp - hp / 2 + ryp} "
+                          f"L {xb_p},{yp + hp / 2 - ryp} Q {xb_p},{yp + hp / 2} {xb_p - rxp},{yp + hp / 2} "
+                          f"L {xa_p + rxp},{yp + hp / 2} Q {xa_p},{yp + hp / 2} {xa_p},{yp + hp / 2 - ryp} "
+                          f"L {xa_p},{yp - hp / 2 + ryp} Q {xa_p},{yp - hp / 2} {xa_p + rxp},{yp - hp / 2} Z"),
+                    fillcolor=col_f, line=dict(color=col_b, width=1)))
                 anot.append(dict(
-                    x=x1 - 1.2, y=y, yshift=yp, xshift=-corrido, showarrow=False,
+                    x=(xa_p + xb_p) / 2, y=yp, showarrow=False,
                     text=f"{sub}  <b>{n_sub:,}</b>", font=dict(size=fs, color=col_t),
-                    bgcolor=col_f, bordercolor=col_b, borderwidth=1, borderpad=pad,
-                    xanchor="right", yanchor="middle"))
-                # zona clicable de la píldora (centro aproximado)
-                cx = x1 - 1.2 - (corrido + w_px / 2) / ppu
-                xs_clic.append(cx); ys_clic.append(y - 0.2 * h); claves_clic.append(f"{clave}::{sub}")
-                textos.append(f"<b>{clave} · {sub}</b><br>{n_sub:,} sitios")
+                    xanchor="center", yanchor="middle"))
+                for fx_ in ((xa_p + (xb_p - xa_p) * 0.28), (xa_p + (xb_p - xa_p) * 0.72)):
+                    xs_p.append(fx_); ys_p.append(yp); claves_p.append(f"{clave}::{sub}")
+                    textos_p.append(f"<b>{clave} · {sub}</b><br>{n_sub:,} sitios")
+                zona_p_izq = xa_p
+                xr = xa_p - gap_u
+            zona_p_izq = xr
+            # parte alta de la tarjeta, encima de las píldoras: abre la caja completa
+            for fx_ in (zona_p_izq + (x1 - zona_p_izq) * 0.25, zona_p_izq + (x1 - zona_p_izq) * 0.75):
+                xs_p.append(fx_); ys_p.append(y + 0.2 * h); claves_p.append(clave)
+                textos_p.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
+        # zona libre de píldoras: marcadores grandes que abren la caja completa
+        libre = zona_p_izq - 2.0 if clave in divisiones else x1
         for fx in (x0 + 0.2 * (x1 - x0), (x0 + x1) / 2, x0 + 0.8 * (x1 - x0)):
+            if clave in divisiones and fx + 2.0 > libre:
+                continue
             xs_clic.append(fx); ys_clic.append(y); claves_clic.append(clave)
+            textos.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
+        if clave in divisiones and clave not in claves_clic:
+            xs_clic.append(x0 + 0.12 * (x1 - x0)); ys_clic.append(y); claves_clic.append(clave)
             textos.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
 
     # Selector de región dentro del gráfico (casillas clicables)
@@ -3004,6 +3029,12 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         marker=dict(symbol="square", size=58, color="rgba(255,255,255,0.01)"),
         unselected=dict(marker=dict(opacity=0.01)), selected=dict(marker=dict(opacity=0.01)),
         text=textos, hovertemplate="%{text}<extra></extra>"))
+    if xs_p:
+        fig.add_trace(go.Scatter(
+            x=xs_p, y=ys_p, mode="markers", showlegend=False, customdata=claves_p,
+            marker=dict(symbol="square", size=22, color="rgba(255,255,255,0.01)"),
+            unselected=dict(marker=dict(opacity=0.01)), selected=dict(marker=dict(opacity=0.01)),
+            text=textos_p, hovertemplate="%{text}<extra></extra>"))
 
     if not spi_uri:
         anot.append(dict(xref="paper", yref="paper", x=0.5, y=1.0, text=f"<b>{titulo_txt}</b>",
@@ -3038,7 +3069,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     fig.add_layout_image(dict(
         source=fondo_oscuro(1400, alto), xref="paper", yref="paper", x=0, y=1, sizex=1, sizey=1,
         xanchor="left", yanchor="top", sizing="stretch", layer="below"))
-    mapa = {(round(x, 3), round(y, 3)): k for x, y, k in zip(xs_clic, ys_clic, claves_clic)}
+    mapa = {(round(x, 3), round(y, 3)): k for x, y, k in zip(xs_clic + xs_p, ys_clic + ys_p, claves_clic + claves_p)}
     return fig, mapa
 
 
