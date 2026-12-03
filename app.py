@@ -912,7 +912,7 @@ def obtener_lista(ver, terr_sel, modo):
             d = d[d["Bloque RFIC"] == clave_p]
         elif clave_p != "Meta":
             d = d[d["Caja presentación"] == clave_p]
-        if clave_p in CAJAS_CLARO_COSITE:
+        if clave_p in CAJAS_CLARO_COSITE or clave_p in CLAVES_ABAJO:
             _cc = claro_o_cosite(d)
             # La columna muestra de quién es la estructura (ATC, UniRed, Claro...); el filtro usa Claro/Cosite
             d = d.assign(**{"Claro / Cosite": d["Propietario"] if "Propietario" in d.columns else _cc})
@@ -2434,6 +2434,7 @@ with tab1:
 
 # ---- Tab Presentación (árbol de la meta) -----------------------------------
 CAJAS_CLARO_COSITE = ("Pendiente de instalar", "Pendiente carga TSS", "TSS pendientes")
+CLAVES_ABAJO = ("RFIC NOK",)   # tarjetas cuyo Claro/Cosite va debajo de la caja (no dentro)
 
 
 def claro_o_cosite(d):
@@ -2953,16 +2954,17 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                              showarrow=False, font=dict(size=min(21 * escala, 0.3 * h_px),
                                                         color="#ffffff"),
                              xanchor="right", yanchor="middle"))
+        abajo = clave in CLAVES_ABAJO
         zona_p_izq = x1 - 1.2                       # borde izquierdo de las píldoras (se calcula abajo)
         if clave in divisiones:
             n_cl, n_co = divisiones[clave]
             fs = min(12.5 * escala, 0.21 * h_px)
             pad = 2
             ppu = 11.0 * escala if escala else 11.0        # píxeles por unidad horizontal (aprox.)
-            yp = y + 0.15 * h                                # fila del número (arriba), entre el número y el %
+            yp = (ya - 0.32) if abajo else y + 0.15 * h      # abajo: bajo la tarjeta; si no, fila del número
             hp = 0.34                                        # alto de la píldora (unidades y)
             gap_u = 6 / ppu
-            xr = x1 - 1.2 - 5.2                              # borde derecho: deja libre el porcentaje
+            xr = (x1 - 0.3) if abajo else x1 - 1.2 - 5.2     # borde derecho (arriba deja libre el %)
             for sub, n_sub, col_t, col_f, col_b in (
                     ("Cosite", n_co, "#ffffff", "rgba(47,195,232,.55)", "#5fe0ff"),
                     ("Claro", n_cl, "#ffffff", "rgba(255,255,255,.30)", "#ffffff")):
@@ -2990,13 +2992,13 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                 xr = xa_p - gap_u
             zona_p_izq = xr
             # bajo las píldoras y sobre el porcentaje: abren la caja completa
-            for fx_, fy_ in ((zona_p_izq + (x1 - 5.2 - zona_p_izq) * 0.5, y - 0.2 * h), (x1 - 3.2, y + 0.1 * h)):
+            for fx_, fy_ in (() if abajo else ((zona_p_izq + (x1 - 5.2 - zona_p_izq) * 0.5, y - 0.2 * h), (x1 - 3.2, y + 0.1 * h))):
                 xs_p.append(fx_); ys_p.append(fy_); claves_p.append(clave)
                 textos_p.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
         # zona libre de píldoras: marcadores grandes que abren la caja completa
-        libre = zona_p_izq - 2.0 if clave in divisiones else x1
+        libre = zona_p_izq - 2.0 if (clave in divisiones and not abajo) else x1
         for fx in (x0 + 0.2 * (x1 - x0), (x0 + x1) / 2, x0 + 0.8 * (x1 - x0)):
-            if clave in divisiones and fx + 2.0 > libre:
+            if clave in divisiones and not abajo and fx + 2.0 > libre:
                 continue
             xs_clic.append(fx); ys_clic.append(y); claves_clic.append(clave)
             textos.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
@@ -3173,6 +3175,9 @@ with tab_p:
             _sub = dp[dp["Caja presentación"] == _caja]
             _n_co = int((claro_o_cosite(_sub) == "Cosite").sum())
             divisiones_p[_caja] = (len(_sub) - _n_co, _n_co)
+        _nok = dp[dp["Bloque RFIC"] == "RFIC NOK"]
+        _n_co = int((claro_o_cosite(_nok) == "Cosite").sum())
+        divisiones_p["RFIC NOK"] = (len(_nok) - _n_co, _n_co)
 
         if n_meta == 0:
             st.info("No hay sitios para esta selección.")
