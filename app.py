@@ -2870,7 +2870,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     # (clave, etiqueta, n, x0, x1, y, tamaño del número)
     META = (2, 21)
     PAD = (31, 50)
-    HIJO = (67, 98)
+    HIJO = (67, 94)
     nodos = [("Meta", etiqueta_meta, n_meta, *META, y_meta, 42 * escala),
              ("RFIC OK", "RFIC OK", n_ok, *PAD, y_ok, 36 * escala),
              ("RFIC NOK", "RFIC NOK", n_nok, *PAD, y_nok, 36 * escala)]
@@ -2944,18 +2944,18 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         zona_p_izq = x1 - 1.2                       # borde izquierdo de las píldoras (se calcula abajo)
         if clave in divisiones:
             n_cl, n_co = divisiones[clave]
-            fs = min(13 * escala, 0.21 * h_px)
-            pad = 3
+            fs = min(12 * escala, 0.2 * h_px)
+            pad = 2
             ppu = 11.0 * escala if escala else 11.0        # píxeles por unidad horizontal (aprox.)
-            yp = y - 0.2 * h                                 # misma fila que la etiqueta de la tarjeta
-            hp = 0.36                                        # alto de la píldora (unidades y)
-            gap_u = 8 / ppu
-            xr = x1 - 1.2                                    # borde derecho de las píldoras
+            yp = y + 0.15 * h                                # fila del número (arriba), entre el número y el %
+            hp = 0.34                                        # alto de la píldora (unidades y)
+            gap_u = 6 / ppu
+            xr = x1 - 1.2 - 5.2                              # borde derecho: deja libre el porcentaje
             for sub, n_sub, col_t, col_f, col_b in (
                     ("Cosite", n_co, "#2fc3e8", "rgba(47,195,232,.16)", "rgba(47,195,232,.85)"),
                     ("Claro", n_cl, "#ffffff", "rgba(255,255,255,.12)", "rgba(255,255,255,.45)")):
-                txt_plano = f"{sub}  {n_sub:,}"
-                wu = (len(txt_plano) * 0.62 * fs + 2 * (pad + 1) + 10) / ppu   # ancho en unidades x
+                txt_plano = f"{sub} {n_sub:,}"
+                wu = (len(txt_plano) * 0.62 * fs + 2 * (pad + 1) + 8) / ppu   # ancho en unidades x
                 xa_p, xb_p = xr - wu, xr
                 # la píldora se dibuja en coordenadas del gráfico: lo que se ve es lo que se pulsa
                 rxp, ryp = 6 * escala * 100 / 1400, 6 * escala / px_y
@@ -2969,7 +2969,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                     fillcolor=col_f, line=dict(color=col_b, width=1)))
                 anot.append(dict(
                     x=(xa_p + xb_p) / 2, y=yp, showarrow=False,
-                    text=f"{sub}  <b>{n_sub:,}</b>", font=dict(size=fs, color=col_t),
+                    text=f"{sub} <b>{n_sub:,}</b>", font=dict(size=fs, color=col_t),
                     xanchor="center", yanchor="middle"))
                 for fx_ in ((xa_p + (xb_p - xa_p) * 0.28), (xa_p + (xb_p - xa_p) * 0.72)):
                     xs_p.append(fx_); ys_p.append(yp); claves_p.append(f"{clave}::{sub}")
@@ -2977,9 +2977,9 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                 zona_p_izq = xa_p
                 xr = xa_p - gap_u
             zona_p_izq = xr
-            # parte alta de la tarjeta, encima de las píldoras: abre la caja completa
-            for fx_ in (zona_p_izq + (x1 - zona_p_izq) * 0.25, zona_p_izq + (x1 - zona_p_izq) * 0.75):
-                xs_p.append(fx_); ys_p.append(y + 0.2 * h); claves_p.append(clave)
+            # bajo las píldoras y sobre el porcentaje: abren la caja completa
+            for fx_, fy_ in ((zona_p_izq + (x1 - 5.2 - zona_p_izq) * 0.5, y - 0.2 * h), (x1 - 3.2, y + 0.1 * h)):
+                xs_p.append(fx_); ys_p.append(fy_); claves_p.append(clave)
                 textos_p.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
         # zona libre de píldoras: marcadores grandes que abren la caja completa
         libre = zona_p_izq - 2.0 if clave in divisiones else x1
