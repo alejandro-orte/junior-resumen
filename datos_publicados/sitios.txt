@@ -1,0 +1,73 @@
+CUN.Rb Peaje Calle 80
+CUN.Australia
+BOG.Parque 93-1
+BOG.RB Santa Cecilia-2
+BOG.Bosque Izquierdo
+BOG.Mazuren
+BOG.Diana Turbay-3
+BOG.San Jose Sur
+BOG.Jazmin-3
+BOG.Country Club-3
+BOG.RB Country Club
+BOG.Canton Norte:H1
+BOG.CC San Rafael
+BOG.RB Salitre Magico
+BOG.Ciudadela-2
+BOG.RB Villa Nueva
+BOG.Rb la Chucua
+SOA.V Cam TorresP1
+CUN.TT Carga
+CUN.RB Cota-3
+CUN.ZF Occidente
+BOG.Ciudadela-4
+BOG.San Bernardino-1:P1
+CUN.Hato Grande
+BOG.Iserra 100:P1
+BOG.Maria Cristina:P2
+BOG.Mazuren-3:H1
+CUN.Via Siberia-2
+BOG.Macarena:P1
+BOG.Circunvalar-9
+CUN.Teleton
+CHI.San Jose
+CUN.Rosal Coliseo
+BOG.Iguazu
+BOG.RB2 El Porvenir
+CUN.Glorieta Mosquera
+BOG.Unicentro Occ-2
+CUN.Cajica-4:H2
+BOG.Manuelita-2
+CUN.Base Madrid
+BOG.San Rafael-1
+CUN.El Diamante
+CUN.Madrid-6
+BOG.Catalina:P1
+BOG.Calle 80 Siberia
+BOG.Roma-2
+CHI.U Sabana
+BOG.Circunvalar-7:P1
+BOG.Calle 100-3
+BOG.Ciudad Tintal-2
+BOG.Claro Suba
+BOG.Jardines
+CUN.Triara
+BOG.Maria Paz
+BOG.Rincon de Castilla
+BOG.La Esperanza Norte P3
+BOG.Venecia-3
+BOG.Can
+BOG.RB La Felicidad Zocc
+SOA.El Sol-2
+BOG.El Condado
+BOG.Montecarlo-2
+BOG.La LibertadP-2
+BOG.Inem Kennedy-2
+BOG.Exito Fontibon
+CHI.Andres Cdr
+CUN.El Muna
+BOG.Portal Usme-3
+CHI.U Sabana-2:H2
+SOA.Ciudad Verde-1
+BOG.AeropuertoPA84
+BOG.AeropuertoPA47
+BOG.AeropuertoPA27
