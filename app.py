@@ -193,6 +193,8 @@ COLOR_CARGA = {"Viable": "#1baf7a", "Pendiente": "#eda100", "Cosite": "#5598e7",
 PRIORIDAD_CARGA = ["Negado", "Cosite", "Pendiente", "Viable"]  # si un sitio tiene varios
 PREFIJO_CARGA = "Carga · "
 PREFIJO_PRES = "Presentación · "
+PREFIJO_SPI = "SPI · "
+crono_df = None          # Cronograma (Crono) leído; lo llena la carga de archivos
 ROJO_CLARO = "#ff4b3e"
 
 
@@ -889,8 +891,68 @@ def clic_en_tabla(evento, key, tabla, prefijo, modo):
     ir_a_detalle(prefijo, tabla.index[fila], terr, modo)
 
 
+@st.cache_data(show_spinner=False)
+def crono_leer(contenido: bytes):
+    """Lee la hoja de datos del Crono (una fila por sitio): semana del plan (LB INT), semana pronosticada
+    (FC INT REAL), fecha de MOS, estado y comentario. Devuelve un DataFrame normalizado."""
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
+    for h in wb.sheetnames:
+        filas = list(wb[h].iter_rows(values_only=True))
+        for i, r in enumerate(filas[:15]):
+            cab = [_plano(v) if v is not None else "" for v in r]
+            if "sitios mod" in cab and "lb int" in cab:
+                ix = {c: cab.index(c) for c in cab if c}
+                def val(r_, nombre):
+                    j = ix.get(nombre)
+                    return r_[j] if j is not None and j < len(r_) else None
+                def sem(v):
+                    try:
+                        return int(float(v))
+                    except (TypeError, ValueError):
+                        return None
+                datos = []
+                for r_ in filas[i + 1:]:
+                    sitio = val(r_, "sitios mod")
+                    if sitio is None or not str(sitio).strip():
+                        continue
+                    mos = val(r_, "fc mos")
+                    datos.append({
+                        "Sitio": str(sitio).strip(), "Plan (semana)": sem(val(r_, "lb int")),
+                        "Pronóstico (semana)": sem(val(r_, "fc int real")),
+                        "MOS pronosticado": mos.date() if isinstance(mos, datetime.datetime) else None,
+                        "Estado": str(val(r_, "gap rftool") or "").strip(),
+                        "Propietario": str(val(r_, "propietario") or "").strip(),
+                        "Comentario": str(val(r_, "comentario") or "").strip()})
+                if datos:
+                    return pd.DataFrame(datos)
+    raise ValueError("No encontré la tabla del Crono (columnas «Sitios MOD» y «LB INT»).")
+
+
+def _lista_crono(ver):
+    """Sitios del Plan de una semana según el Crono. ver = «SPI · plan::49»."""
+    sem = int(ver[len(PREFIJO_SPI):].partition("::")[2])
+    d = crono_df[crono_df["Plan (semana)"] == sem].copy()
+    def situacion(r):
+        p, f = r["Plan (semana)"], r["Pronóstico (semana)"]
+        if f is None or pd.isna(f):
+            return "Sin pronóstico"
+        f = int(f)
+        return ("Se mantiene en W%d" % p) if f == p else (f"Se adelantó a W{f}" if f < p else f"Se atrasó a W{f}")
+    d["Situación"] = d.apply(situacion, axis=1)
+    d["_orden"] = d["Pronóstico (semana)"].fillna(99)
+    d["MOS pronosticado"] = d["MOS pronosticado"].map(lambda v: "" if v is None or pd.isna(v) else v.strftime("%d/%m/%Y"))
+    d["Pronóstico (semana)"] = d["Pronóstico (semana)"].map(lambda v: "" if pd.isna(v) else f"W{int(v)}")
+    d["Plan (semana)"] = d["Plan (semana)"].map(lambda v: f"W{int(v)}")
+    d = d[["Sitio", "Plan (semana)", "Pronóstico (semana)", "Situación", "MOS pronosticado",
+           "Estado", "Propietario", "Comentario", "_orden"]].sort_values(["_orden", "Sitio"]).drop(columns="_orden")
+    return d, f"SPI · Plan W{sem} (según el Crono)", None
+
+
 def obtener_lista(ver, terr_sel, modo):
     """Sitios que cumplen (o no) un hito en un territorio. Devuelve (tabla, título, col_fecha)."""
+    if ver.startswith(PREFIJO_SPI) and crono_df is not None:
+        return _lista_crono(ver)
     es_etapa = ver.startswith(PREFIJO_ETAPA)
     es_total = _norm(ver) == "TOTAL SITIOS"
     d = det[det["Territorio"].isin(sel_terr)]
@@ -1223,8 +1285,8 @@ def pub_archivo(clave):
 
 
 ETIQ_ARCHIVO = {"sitios": "Lista de sitios", "rf": "Reporte RF", "baseline": "Baseline",
-                "spi": "SPI semanal", "concepto": "Concepto TSS pendientes"}
-ORDEN_ARCHIVO = ["rf", "baseline", "sitios", "spi", "concepto"]
+                "spi": "SPI semanal", "crono": "Cronograma (Crono)", "concepto": "Concepto TSS pendientes"}
+ORDEN_ARCHIVO = ["rf", "baseline", "sitios", "spi", "crono", "concepto"]
 
 
 def _edad_dias(texto):
@@ -2054,9 +2116,26 @@ with st.sidebar:
                                  help="Excel del SPI (hoja «MOD 2026»). En la pestaña Presentación se "
                                       "muestra solo la regional Centro y el mes actual.")
 
+    f_crono = None
+    if _mostrar_carg:
+        f_crono = st.file_uploader("Crono · sitios del Plan del SPI (.xlsx, opcional)",
+                                   type=["xlsx", "xlsm"], key="up_crono",
+                                   help="Excel «Crono centro» (hoja Data con Sitios MOD, LB INT y FC INT REAL). "
+                                        "Al hacer clic en el Plan de una semana del cuadro SPI se ven sus sitios.")
+
 _spi_subido = f_spi
 f_spi = f_spi or pub_archivo("spi")
 _ent_spi = {"spi": (_spi_subido.name, _spi_subido.getvalue())} if _spi_subido is not None else {}
+_crono_subido = f_crono if "f_crono" in globals() else None
+f_crono = _crono_subido or pub_archivo("crono")
+if _crono_subido is not None:
+    _ent_spi["crono"] = (_crono_subido.name, _crono_subido.getvalue())
+if f_crono is not None:
+    try:
+        crono_df = crono_leer(f_crono.getvalue())
+    except Exception as e:  # noqa: BLE001
+        crono_df = None
+        st.sidebar.warning(f"No pude leer el Crono: {e}")
 
 with st.sidebar:
     st.header("⚙️ Criterio de RFIC-OK")
@@ -2814,6 +2893,7 @@ def spi_imagen(datos: dict, semana_actual: str = ""):
             d.text((cx, cy), etq, font=f_mes, fill=BLANCO, anchor="mm")
         i = j + 1
 
+    celdas = []                                      # celdas Plan de la fila Semanal (semana, x, y) en píxeles
     for k, (mes_g, rotulo, vals, es_act, es_sem) in enumerate(grupos):
         gx = gx0[k]
         c_pl = gx + int(w_pl * S) // 2
@@ -2838,6 +2918,8 @@ def spi_imagen(datos: dict, semana_actual: str = ""):
                 continue
             pl, ac, spi = vals[tipo]
             cy = y_datos + (fi * h_fila + h_fila // 2) * S
+            if tipo == "Semanal" and es_act:
+                celdas.append((rotulo, c_pl / S, cy / S, w_pl))
             d.text((c_pl, cy), fmt(pl), font=f_pl, fill=MUTE, anchor="mm")
             d.text((c_ac, cy), fmt(ac), font=f_num, fill=BLANCO, anchor="mm")
             if isinstance(spi, (int, float)):
@@ -2855,7 +2937,44 @@ def spi_imagen(datos: dict, semana_actual: str = ""):
             d.line((x0 + 10 * S, yl, W - x0 - 10 * S, yl), fill=(255, 255, 255, 38), width=S)
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)
-    return ("data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), W / H)
+    return ("data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), W / H,
+            (W / S, H / S), celdas)
+
+
+def spi_figura(spi_pack, conteo_crono, escala=1.0):
+    """Cuadro SPI como gráfico propio: la imagen ocupa el área en píxeles de la imagen (ejes con la
+    misma escala), así las zonas de clic caen exactamente sobre las celdas Plan, sin importar el ancho
+    de la pantalla. conteo_crono = {semana: n} para el aviso al pasar el ratón (o None)."""
+    import plotly.graph_objects as go
+    uri, asp, (w1, h1), celdas = spi_pack
+    fig = go.Figure()
+    xs, ys, tx, cd = [], [], [], []
+    for rot, cx, cy, wcel in celdas:
+        try:
+            n_sem = int(str(rot).strip().lstrip("Ww"))
+        except ValueError:
+            continue
+        if conteo_crono is None:
+            continue
+        xs.append(cx); ys.append(cy); cd.append(f"plan::{n_sem}")
+        tx.append(f"<b>Plan {rot}</b><br>{conteo_crono.get(n_sem, 0):,} sitios en el Crono · clic para verlos")
+    if xs:
+        fig.add_trace(go.Scatter(
+            x=xs, y=ys, mode="markers", showlegend=False, customdata=cd, text=tx,
+            marker=dict(symbol="square", size=34, color="rgba(255,255,255,0.01)"),
+            unselected=dict(marker=dict(opacity=0.01)), selected=dict(marker=dict(opacity=0.01)),
+            hovertemplate="%{text}<extra></extra>"))
+    fig.add_layout_image(dict(source=uri, xref="x", yref="y", x=0, y=0, sizex=w1, sizey=h1,
+                              xanchor="left", yanchor="top", sizing="stretch", layer="below"))
+    fig.update_layout(
+        height=int(196 * escala), margin=dict(l=0, r=0, t=4, b=0), paper_bgcolor="#0a0507",
+        plot_bgcolor="#0a0507", showlegend=False, clickmode="event+select", dragmode=False,
+        hoverlabel=dict(bgcolor="#2a1a1d", font_size=14, font_color="#ffffff"),
+        xaxis=dict(visible=False, range=[0, w1], fixedrange=True, constrain="domain"),
+        yaxis=dict(visible=False, range=[h1, 0], fixedrange=True, scaleanchor="x", scaleratio=1,
+                   constrain="domain"))
+    mapa = {(round(x, 3), round(y, 3)): k for x, y, k in zip(xs, ys, cd)}
+    return fig, mapa
 
 
 def aclarar(hex_: str, a: float) -> str:
@@ -2930,7 +3049,7 @@ def chip_degradado(activo: bool, aspecto: float) -> str:
 
 def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_nok,
                regiones=(), region_sel="Todas", escala=1.0, logo_uri=None, spi_uri=None,
-               divisiones=None):
+               divisiones=None, sin_titulo=False):
     """Árbol Meta → RFIC OK / RFIC NOK → cajas, con tarjetas clicables. Devuelve (fig, nodos).
     divisiones: {caja: (n_claro, n_cosite)} para mostrar el desglose dentro de la tarjeta."""
     divisiones = divisiones or {}
@@ -2941,7 +3060,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     y_meta = (y_ok + y_nok) / 2
     con_chips = len(regiones) > 1
     y_top = R + (1.75 if con_chips else 0.85)
-    extra_t = 98 if spi_uri else 0         # espacio extra arriba para el cuadro SPI
+    extra_t = -66 if sin_titulo else (98 if spi_uri else 0)   # sin título arriba: margen mínimo
     alto = int(max(600, 80 * (R + 1) + 120 + (60 if con_chips else 0)) * escala) + int(extra_t * escala)
     px_y = (alto - (90 + extra_t) * escala) / (y_top - 0.15)               # píxeles por unidad vertical (aprox.)
     rx, ry = 10 * escala * 100 / 1400, 10 * escala / px_y   # esquinas de ~10 px
@@ -3134,7 +3253,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             unselected=dict(marker=dict(opacity=0.01)), selected=dict(marker=dict(opacity=0.01)),
             text=textos_p, hovertemplate="%{text}<extra></extra>"))
 
-    if not spi_uri:
+    if not spi_uri and not sin_titulo:
         anot.append(dict(xref="paper", yref="paper", x=0.5, y=1.0, text=f"<b>{titulo_txt}</b>",
                          showarrow=False, font=dict(size=min(30 * escala, 36), color="#ffffff"),
                          bgcolor="#e2231a", bordercolor="#ffffff", borderwidth=2, borderpad=10,
@@ -3230,6 +3349,16 @@ with tab_p:
                 _mes_hoy = datetime.datetime.now(ZoneInfo("America/Bogota")).month
                 _spi_d = spi_leer(f_spi.getvalue(), _mes_hoy, "centro")
                 spi_uri = spi_imagen(_spi_d, f"W{datetime.datetime.now(ZoneInfo('America/Bogota')).isocalendar()[1]}")
+                _mes_sem = next((m["semanas"] for m in _spi_d["meses"]
+                                 if _plano(m["mes"]) == _plano(_spi_d.get("mes_actual", ""))), [])
+                _plan_spi = {}
+                _mact = next((m for m in _spi_d["meses"] if _plano(m["mes"]) == _plano(_spi_d.get("mes_actual", ""))), None)
+                if _mact and "Semanal" in _mact["filas"]:
+                    for _w, _v in zip(_mact["semanas"], _mact["filas"]["Semanal"]):
+                        try:
+                            _plan_spi[int(str(_w).lstrip("Ww"))] = int(round(_v[0]))
+                        except (TypeError, ValueError):
+                            pass
                 if not presentacion:
                     st.caption(f"📈 Cuadro SPI {_spi_d['trimestre']}: {_spi_d['regional']} · "
                                f"{len(_spi_d['meses'])} meses · archivo {f_spi.name}. Reemplaza al título del gráfico.")
@@ -3269,9 +3398,34 @@ with tab_p:
                 st.session_state["_pres_region"] = "Todas"
                 st.rerun()
         else:
+            if spi_uri:
+                # El cuadro SPI va en su propio gráfico (clicable) encima del árbol
+                _cc = (crono_df["Plan (semana)"].dropna().astype(int).value_counts().to_dict()
+                       if crono_df is not None else None)
+                fig_spi, mapa_spi = spi_figura(spi_uri, _cc, escala_p)
+                n_spi = st.session_state.get("_spi_n", 0)
+                k_spi = f"clk_spi_{n_spi}"
+                pto_s = leer_click(grafico_clic(fig_spi, k_spi), k_spi)
+                if pto_s and mapa_spi:
+                    try:
+                        px_, py_ = float(pto_s.get("x", -1)), float(pto_s.get("y", -1))
+                        clave_s = min(mapa_spi.items(),
+                                      key=lambda kv: (kv[0][0] - px_) ** 2 + (kv[0][1] - py_) ** 2)[1]
+                        st.session_state["_abrir_t4"] = (PREFIJO_SPI + clave_s, "Todos")
+                    except (TypeError, ValueError):
+                        pass
+                    st.session_state["_spi_n"] = n_spi + 1
+                    st.rerun()
+                if _cc is not None:
+                    _dif = [f"W{w} (SPI {n}, Crono {_cc.get(w, 0)})" for w, n in _plan_spi.items()
+                            if _cc.get(w, 0) != n]
+                    if _dif:
+                        pista("⚠️ El Plan del SPI y el Crono no coinciden en: " + ", ".join(_dif) + ".")
+                    else:
+                        pista("👆 Haz clic en el Plan de una semana del cuadro SPI para ver sus sitios (del Crono).")
             fig_t, mapa_nodos = arbol_meta(titulo_arbol, meta_p, n_meta, n_ok, n_meta - n_ok,
                                            hijos_ok, hijos_nok, list(sel_terr), region_p,
-                                           escala_p, logo_uri, spi_uri, divisiones_p)
+                                           escala_p, logo_uri, None, divisiones_p, sin_titulo=bool(spi_uri))
             # La clave del gráfico cambia después de cada clic atendido: así la casilla clicada
             # no queda "seleccionada" y volver a pulsarla (o pulsar la misma tras cerrar la
             # ventana) cuenta como un clic nuevo y no como "quitar la selección".
