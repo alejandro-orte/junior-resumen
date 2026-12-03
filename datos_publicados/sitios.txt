@@ -26,8 +26,6 @@ CUN.Base Madrid
 BOG.Manuelita-2
 BOG.Montecarlo-2
 BOG.San Jose Sur
-BOG.Jazmin-3
-BOG.Mazuren-3:H1
 BOG.Country Club-3
 BOG.Ciudadela-2
 BOG.Circunvalar-7:P1
