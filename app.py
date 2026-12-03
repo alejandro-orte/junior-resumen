@@ -2883,7 +2883,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     # (clave, etiqueta, n, x0, x1, y, tamaño del número)
     META = (2, 21)
     PAD = (31, 50)
-    HIJO = (67, 94)
+    HIJO = (67, 86)
     nodos = [("Meta", etiqueta_meta, n_meta, *META, y_meta, 42 * escala),
              ("RFIC OK", "RFIC OK", n_ok, *PAD, y_ok, 36 * escala),
              ("RFIC NOK", "RFIC NOK", n_nok, *PAD, y_nok, 36 * escala)]
@@ -2955,24 +2955,53 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                                                         color="#ffffff"),
                              xanchor="right", yanchor="middle"))
         abajo = clave in CLAVES_ABAJO
-        zona_p_izq = x1 - 1.2                       # borde izquierdo de las píldoras (se calcula abajo)
         if clave in divisiones:
+            # Claro / Cosite: dos píldoras FUERA de la tarjeta, unidas a ella por un conector
             n_cl, n_co = divisiones[clave]
             fs = min(12.5 * escala, 0.21 * h_px)
             pad = 2
             ppu = 11.0 * escala if escala else 11.0        # píxeles por unidad horizontal (aprox.)
-            yp = (ya - 0.32) if abajo else y + 0.15 * h      # abajo: bajo la tarjeta; si no, fila del número
             hp = 0.34                                        # alto de la píldora (unidades y)
-            gap_u = 6 / ppu
-            xr = (x1 - 0.3) if abajo else x1 - 1.2 - 5.2     # borde derecho (arriba deja libre el %)
-            for sub, n_sub, col_t, col_f, col_b in (
-                    ("Cosite", n_co, "#ffffff", "rgba(47,195,232,.55)", "#5fe0ff"),
-                    ("Claro", n_cl, "#ffffff", "rgba(255,255,255,.30)", "#ffffff")):
-                txt_plano = f"{sub} {n_sub:,}"
-                wu = (len(txt_plano) * 0.62 * fs + 2 * (pad + 1) + 8) / ppu   # ancho en unidades x
-                xa_p, xb_p = xr - wu, xr
+            rxp, ryp = 6 * escala * 100 / 1400, 6 * escala / px_y
+            pils = []
+            for sub, n_sub, col_f, col_b in (("Cosite", n_co, "rgba(47,195,232,.55)", "#5fe0ff"),
+                                             ("Claro", n_cl, "rgba(255,255,255,.30)", "#ffffff")):
+                wu = (len(f"{sub} {n_sub:,}") * 0.62 * fs + 2 * (pad + 1) + 8) / ppu
+                pils.append((sub, n_sub, col_f, col_b, wu))
+            col_con = _rgba(col, .85)
+            if abajo:
+                # debajo de la tarjeta, lado a lado y centradas; el conector baja del centro y se reparte
+                gap_u = 10 / ppu
+                tot = sum(p[4] for p in pils) + gap_u
+                xi = (x0 + x1) / 2 - tot / 2
+                yp = ya - 0.62
+                y_t = yp + hp / 2 + 0.16                    # altura de la barra horizontal del conector
+                cx_p = []
+                for sub, n_sub, col_f, col_b, wu in pils:
+                    cx_p.append((xi, xi + wu)); xi += wu + gap_u
+                xm = (x0 + x1) / 2
+                formas.append(dict(type="path", layer="below", fillcolor="rgba(0,0,0,0)",
+                                   line=dict(color=col_con, width=2.6),
+                                   path=(f"M {xm},{ya} L {xm},{y_t} M {(cx_p[0][0] + cx_p[0][1]) / 2},{y_t} "
+                                         f"L {(cx_p[1][0] + cx_p[1][1]) / 2},{y_t} "
+                                         f"M {(cx_p[0][0] + cx_p[0][1]) / 2},{y_t} L {(cx_p[0][0] + cx_p[0][1]) / 2},{yp + hp / 2} "
+                                         f"M {(cx_p[1][0] + cx_p[1][1]) / 2},{y_t} L {(cx_p[1][0] + cx_p[1][1]) / 2},{yp + hp / 2}")))
+                pos = [(p, cx_p[k][0], cx_p[k][1], yp) for k, p in enumerate(pils)]
+            else:
+                # a la derecha de la tarjeta, una sobre otra; el conector sale del borde y se bifurca
+                xb_c = x1 + 1.3
+                xa0 = x1 + 2.1
+                ys_pp = (y + 0.2, y - 0.2)
+                formas.append(dict(type="path", layer="below", fillcolor="rgba(0,0,0,0)",
+                                   line=dict(color=col_con, width=2.6),
+                                   path=(f"M {x1},{y} L {xb_c},{y} M {xb_c},{ys_pp[0]} L {xb_c},{ys_pp[1]} "
+                                         f"M {xb_c},{ys_pp[0]} L {xa0 - 0.4},{ys_pp[0]} "
+                                         f"M {xb_c},{ys_pp[1]} L {xa0 - 0.4},{ys_pp[1]}")))
+                for yy_ in ys_pp:
+                    flechas.append((xa0 - 0.4, yy_, col))
+                pos = [(p, xa0, xa0 + p[4], ys_pp[k]) for k, p in enumerate(pils)]
+            for (sub, n_sub, col_f, col_b, wu), xa_p, xb_p, yp in pos:
                 # la píldora se dibuja en coordenadas del gráfico: lo que se ve es lo que se pulsa
-                rxp, ryp = 6 * escala * 100 / 1400, 6 * escala / px_y
                 formas.append(dict(
                     type="path", layer="below",
                     path=(f"M {xa_p + rxp},{yp - hp / 2} L {xb_p - rxp},{yp - hp / 2} "
@@ -2983,27 +3012,14 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                     fillcolor=col_f, line=dict(color=col_b, width=1.8)))
                 anot.append(dict(
                     x=(xa_p + xb_p) / 2, y=yp, showarrow=False,
-                    text=f"{sub} <b>{n_sub:,}</b>", font=dict(size=fs, color=col_t),
+                    text=f"{sub} <b>{n_sub:,}</b>", font=dict(size=fs, color="#ffffff"),
                     xanchor="center", yanchor="middle"))
                 for fx_ in ((xa_p + (xb_p - xa_p) * 0.28), (xa_p + (xb_p - xa_p) * 0.72)):
                     xs_p.append(fx_); ys_p.append(yp); claves_p.append(f"{clave}::{sub}")
                     textos_p.append(f"<b>{clave} · {sub}</b><br>{n_sub:,} sitios")
-                zona_p_izq = xa_p
-                xr = xa_p - gap_u
-            zona_p_izq = xr
-            # bajo las píldoras y sobre el porcentaje: abren la caja completa
-            for fx_, fy_ in (() if abajo else ((zona_p_izq + (x1 - 5.2 - zona_p_izq) * 0.5, y - 0.2 * h), (x1 - 3.2, y + 0.1 * h))):
-                xs_p.append(fx_); ys_p.append(fy_); claves_p.append(clave)
-                textos_p.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
-        # zona libre de píldoras: marcadores grandes que abren la caja completa
-        libre = zona_p_izq - 2.0 if (clave in divisiones and not abajo) else x1
+        # marcadores grandes que abren la caja completa
         for fx in (x0 + 0.2 * (x1 - x0), (x0 + x1) / 2, x0 + 0.8 * (x1 - x0)):
-            if clave in divisiones and not abajo and fx + 2.0 > libre:
-                continue
             xs_clic.append(fx); ys_clic.append(y); claves_clic.append(clave)
-            textos.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
-        if clave in divisiones and clave not in claves_clic:
-            xs_clic.append(x0 + 0.12 * (x1 - x0)); ys_clic.append(y); claves_clic.append(clave)
             textos.append(f"<b>{etq}</b><br>{n:,} sitios · {pc:.0f}% de la meta")
 
     # Selector de región dentro del gráfico (casillas clicables)
