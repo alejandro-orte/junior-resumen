@@ -1857,7 +1857,7 @@ with st.sidebar:
     pantalla = st.session_state["pantalla"]
 ES_ADMIN = es_administrador()
 SIT_PC = "📁 Archivo del PC (Excel/CSV)"
-SIT_PEGAR = "✍️ Agregar sitios (pegar nombres)"
+SIT_PEGAR = "✍️ Agregar sitios por nombre"
 
 
 def _sitios_guardados_actuales():
@@ -1970,9 +1970,21 @@ with st.sidebar:
                                   if _sp0 is not None else [])
             except Exception:  # noqa: BLE001
                 _sit_guardados = []
+        st.markdown("""<style>
+        .st-key-fuente_sitios{border:2px solid #4f9cf0;border-radius:14px;padding:.6rem .8rem .5rem;
+            background:rgba(79,156,240,.10);margin:.2rem 0 .6rem}
+        .st-key-fuente_sitios > div > label p,.st-key-fuente_sitios [data-testid="stWidgetLabel"] p{
+            font-weight:800;font-size:1.02rem}
+        .st-key-fuente_sitios [role="radiogroup"] label{padding:.35rem .5rem;border-radius:10px;
+            border:1px solid transparent}
+        .st-key-fuente_sitios [role="radiogroup"] label p{font-size:1.02rem;font-weight:600}
+        .st-key-fuente_sitios [role="radiogroup"] label:has(input:checked){
+            background:rgba(79,156,240,.30);border-color:#4f9cf0}
+        .st-key-fuente_sitios [role="radiogroup"] label:has(input:checked) p{font-weight:800}
+        </style>""", unsafe_allow_html=True)
         fuente_sitios = st.radio(
             "1 · ¿De dónde salen los sitios?", [SIT_PC, SIT_PEGAR], key="fuente_sitios",
-            index=0 if (_sit_pub or not _hay_pub) else 1,
+            index=1,   # siempre inicia en «Agregar sitios por nombre»
             help="• Lista guardada: los sitios que ya quedaron guardados en la app (o un archivo del PC "
                  "si eres administrador). No hay que volver a pegarlos.\n"
                  "• Agregar sitios: pega los nombres nuevos. La app te dice cuáles ya estaban y cuáles "
@@ -2944,7 +2956,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         zona_p_izq = x1 - 1.2                       # borde izquierdo de las píldoras (se calcula abajo)
         if clave in divisiones:
             n_cl, n_co = divisiones[clave]
-            fs = min(12 * escala, 0.2 * h_px)
+            fs = min(12.5 * escala, 0.21 * h_px)
             pad = 2
             ppu = 11.0 * escala if escala else 11.0        # píxeles por unidad horizontal (aprox.)
             yp = y + 0.15 * h                                # fila del número (arriba), entre el número y el %
@@ -2952,8 +2964,8 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             gap_u = 6 / ppu
             xr = x1 - 1.2 - 5.2                              # borde derecho: deja libre el porcentaje
             for sub, n_sub, col_t, col_f, col_b in (
-                    ("Cosite", n_co, "#2fc3e8", "rgba(47,195,232,.16)", "rgba(47,195,232,.85)"),
-                    ("Claro", n_cl, "#ffffff", "rgba(255,255,255,.12)", "rgba(255,255,255,.45)")):
+                    ("Cosite", n_co, "#ffffff", "rgba(47,195,232,.55)", "#5fe0ff"),
+                    ("Claro", n_cl, "#ffffff", "rgba(255,255,255,.30)", "#ffffff")):
                 txt_plano = f"{sub} {n_sub:,}"
                 wu = (len(txt_plano) * 0.62 * fs + 2 * (pad + 1) + 8) / ppu   # ancho en unidades x
                 xa_p, xb_p = xr - wu, xr
@@ -2966,7 +2978,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                           f"L {xb_p},{yp + hp / 2 - ryp} Q {xb_p},{yp + hp / 2} {xb_p - rxp},{yp + hp / 2} "
                           f"L {xa_p + rxp},{yp + hp / 2} Q {xa_p},{yp + hp / 2} {xa_p},{yp + hp / 2 - ryp} "
                           f"L {xa_p},{yp - hp / 2 + ryp} Q {xa_p},{yp - hp / 2} {xa_p + rxp},{yp - hp / 2} Z"),
-                    fillcolor=col_f, line=dict(color=col_b, width=1)))
+                    fillcolor=col_f, line=dict(color=col_b, width=1.8)))
                 anot.append(dict(
                     x=(xa_p + xb_p) / 2, y=yp, showarrow=False,
                     text=f"{sub} <b>{n_sub:,}</b>", font=dict(size=fs, color=col_t),
