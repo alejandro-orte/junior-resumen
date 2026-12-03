@@ -2964,8 +2964,9 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             hp = 0.34                                        # alto de la píldora (unidades y)
             rxp, ryp = 6 * escala * 100 / 1400, 6 * escala / px_y
             pils = []
-            for sub, n_sub, col_f, col_b in (("Cosite", n_co, "rgba(47,195,232,.55)", "#5fe0ff"),
-                                             ("Claro", n_cl, "rgba(255,255,255,.30)", "#ffffff")):
+            # Colores de la propia tarjeta: Cosite = relleno sólido; Claro = solo contorno
+            for sub, n_sub, col_f, col_b in (("Cosite", n_co, _rgba(col, .60), aclarar(col, .35)),
+                                             ("Claro", n_cl, _rgba(col, .10), aclarar(col, .15))):
                 wu = (len(f"{sub} {n_sub:,}") * 0.62 * fs + 2 * (pad + 1) + 8) / ppu
                 pils.append((sub, n_sub, col_f, col_b, wu))
             col_con = _rgba(col, .85)
