@@ -13,6 +13,7 @@ import base64
 import datetime
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 import unicodedata
@@ -671,6 +672,14 @@ def procesar_archivos(rf_bytes, rf_nombre, bl_bytes, bl_nombre, sitios: tuple, p
     t = t[t["t"] != ""].drop_duplicates("k").set_index("k")["t"]
     en_baseline = {_plano(x) for x in bl[mbl["sitio"]].dropna()}
     terr_sitio = [t.get(k, SIN_TERRITORIO) for k in claves]
+    # Dueño de la estructura: «Claro» si la columna Propietario Estructura dice Claro; todo lo demás es Cosite
+    col_prop = mbl.get("propietario estructura")
+    if col_prop:
+        _pp = pd.DataFrame({"k": bl[mbl["sitio"]].map(_plano),
+                            "p": bl[col_prop].map(lambda x: "Claro" if _plano(x) == "claro" else "Cosite")})
+        dueno_sitio = _pp.drop_duplicates("k").set_index("k")["p"]
+    else:
+        dueno_sitio = None
 
     # Trabajos de RF de esos sitios y de los MasterPlan elegidos
     r = rf.copy()
@@ -680,6 +689,8 @@ def procesar_archivos(rf_bytes, rf_nombre, bl_bytes, bl_nombre, sitios: tuple, p
     n_jobs = r.groupby("_k").size()
 
     det = pd.DataFrame({"Sitio": list(sitios), "Territorio": terr_sitio})
+    if dueno_sitio is not None:
+        det["Propietario"] = [dueno_sitio.get(k, "Cosite") for k in claves]
     faltantes = []
     for clave_h, candidatos in HITO_RF.items():
         col = next((mrf[c] for c in candidatos if c in mrf), None)
@@ -901,8 +912,8 @@ def obtener_lista(ver, terr_sel, modo):
             d = d[d["Bloque RFIC"] == clave_p]
         elif clave_p != "Meta":
             d = d[d["Caja presentación"] == clave_p]
-        if clave_p == "Pendiente de instalar" and "Estado carga" in d.columns:
-            d = d.assign(**{"Claro / Cosite": np.where(d["Estado carga"] == "Cosite", "Cosite", "Claro")})
+        if clave_p in CAJAS_CLARO_COSITE:
+            d = d.assign(**{"Claro / Cosite": claro_o_cosite(d)})
             if sub_p in ("Claro", "Cosite"):
                 d = d[d["Claro / Cosite"] == sub_p]
         titulo_lista = PREFIJO_PRES + clave_p + (f" · {sub_p}" if sub_p else "")
@@ -1096,16 +1107,24 @@ def _ahora() -> str:
 
 
 # --- GitHub como almacén (rama aparte: no reinicia la app al guardar) -----------------
-def gh_cfg():
-    """Configuración de GitHub desde los Secrets; None si no está configurado."""
+def _secreto(nombre, defecto=None):
+    """Lee un secreto de Streamlit Cloud o, si no hay, de variables de entorno (Render, etc.)."""
     try:
-        tok, repo = st.secrets.get("GITHUB_TOKEN"), st.secrets.get("GITHUB_REPO")
-        if not tok or not repo:
-            return None
-        return {"token": tok, "repo": repo, "rama": st.secrets.get("GITHUB_RAMA_DATOS", "datos"),
-                "api": st.secrets.get("GITHUB_API", "https://api.github.com")}
+        v = st.secrets.get(nombre)
+        if v:
+            return v
     except Exception:  # noqa: BLE001
+        pass
+    return os.environ.get(nombre) or defecto
+
+
+def gh_cfg():
+    """Configuración de GitHub desde los Secrets o variables de entorno; None si no está configurado."""
+    tok, repo = _secreto("GITHUB_TOKEN"), _secreto("GITHUB_REPO")
+    if not tok or not repo:
         return None
+    return {"token": tok, "repo": repo, "rama": _secreto("GITHUB_RAMA_DATOS", "datos"),
+            "api": _secreto("GITHUB_API", "https://api.github.com")}
 
 
 def _gh(cfg, metodo, ruta, crudo=False, **kw):
@@ -1375,10 +1394,7 @@ def _pub_zip_cache(version: str) -> bytes:
 
 def es_administrador() -> bool:
     """Sin ADMIN_PASSWORD en los Secrets, todos pueden publicar. Con clave, solo quien la sepa."""
-    try:
-        clave = st.secrets.get("ADMIN_PASSWORD")
-    except Exception:  # noqa: BLE001
-        clave = None
+    clave = _secreto("ADMIN_PASSWORD")
     if not clave:
         return True
     if st.session_state.get("_admin_ok"):
@@ -1882,10 +1898,7 @@ def cb_quitar_sitios():
                                       + (f" (Aviso: {aviso})" if aviso else ""))
 
 
-try:
-    _AGENTE = bool(gh_cfg() and st.secrets.get("AGENTE_PC", False))
-except Exception:  # noqa: BLE001
-    _AGENTE = False
+_AGENTE = bool(gh_cfg() and str(_secreto("AGENTE_PC", "")).strip().lower() in ("1", "true", "si", "sí", "yes"))
 with st.sidebar:
     _clic_actualizar = False
     if _AGENTE:
@@ -2402,6 +2415,19 @@ with tab1:
 
 
 # ---- Tab Presentación (árbol de la meta) -----------------------------------
+CAJAS_CLARO_COSITE = ("Pendiente de instalar", "Pendiente carga TSS", "TSS pendientes")
+
+
+def claro_o_cosite(d):
+    """«Claro» o «Cosite» por sitio: según Propietario Estructura del baseline (todo lo que no
+    diga Claro es Cosite); si no hay esa columna, según el estado de la carga."""
+    if "Propietario" in d.columns:
+        return d["Propietario"].where(d["Propietario"] == "Claro", "Cosite")
+    if "Estado carga" in d.columns:
+        return pd.Series(np.where(d["Estado carga"] == "Cosite", "Cosite", "Claro"), index=d.index)
+    return pd.Series("Claro", index=d.index)
+
+
 def clasificar_presentacion(d):
     """Devuelve (Bloque RFIC, Caja) por sitio para el árbol de la pestaña Presentación."""
     def g(c):
@@ -3090,10 +3116,13 @@ with tab_p:
         hijos_ok = [(c, int(cuenta.get(c, 0))) for c in cajas_ok]
         hijos_nok = [(c, int(cuenta.get(c, 0))) for c in cajas_nok + extras_nok]
         titulo_arbol = titulo_p
-        # Dentro de «Pendiente de instalar»: cuántos son de Claro y cuántos de Cosite (según el estado de la carga)
-        _pi = dp[dp["Caja presentación"] == "Pendiente de instalar"]
-        _n_co = int((_pi["Estado carga"] == "Cosite").sum()) if "Estado carga" in _pi.columns else 0
-        divisiones_p = {"Pendiente de instalar": (len(_pi) - _n_co, _n_co)}
+        # Dentro de las cajas Pendiente de instalar / Pendiente carga TSS / TSS pendientes:
+        # cuántos sitios son de Claro y cuántos de Cosite (columna Propietario Estructura del baseline)
+        divisiones_p = {}
+        for _caja in CAJAS_CLARO_COSITE:
+            _sub = dp[dp["Caja presentación"] == _caja]
+            _n_co = int((claro_o_cosite(_sub) == "Cosite").sum())
+            divisiones_p[_caja] = (len(_sub) - _n_co, _n_co)
 
         if n_meta == 0:
             st.info("No hay sitios para esta selección.")
