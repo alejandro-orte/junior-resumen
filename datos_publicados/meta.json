@@ -11,7 +11,7 @@
   "baseline": "98f5e03fbd",
   "concepto": "eaf3996b31",
   "spi": "df45e755a9",
-  "sitios": "40a92a1d2c"
+  "sitios": "da39a3ee5e"
  },
  "origen": {
   "rf": {
@@ -36,12 +36,12 @@
   "baseline": "01/12/2026 15:28",
   "concepto": "03/12/2026 09:10",
   "spi": "01/12/2026 15:28",
-  "sitios": "03/12/2026 09:07"
+  "sitios": "03/12/2026 09:11"
  },
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "03/12/2026 09:10",
+ "publicado": "03/12/2026 09:11",
  "solicitud": "55811b7791",
  "sitios_manual": true
 }
