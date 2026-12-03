@@ -2644,8 +2644,9 @@ MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "ago
 
 @st.cache_data(show_spinner=False)
 def spi_leer(contenido: bytes, mes: int, region: str = "centro", hoja_pref: str = "MOD 2026"):
-    """Lee el bloque del mes de la hoja del SPI (solo la regional pedida).
-    Devuelve {'mes', 'regional', 'proyecto', 'semanas', 'filas': {'Semanal': [...], 'Acumulado': [...]}}."""
+    """Lee TODOS los meses del trimestre de la hoja del SPI (solo la regional pedida).
+    Devuelve {'trimestre', 'regional', 'proyecto', 'mes_actual', 'meses': [{'mes', 'semanas',
+    'filas': {'Semanal': [...], 'Acumulado': [...]}}]}. 'mes_actual' es el nombre del mes de hoy."""
     import openpyxl
     wb = openpyxl.load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
     hojas = ([h for h in wb.sheetnames if _plano(h) == _plano(hoja_pref)]
@@ -2671,45 +2672,65 @@ def spi_leer(contenido: bytes, mes: int, region: str = "centro", hoja_pref: str 
                    if r_mes[c] is not None and str(r_mes[c]).strip()]
         if not inicios:
             continue
-        bloques = []
-        for k, (c, nombre) in enumerate(inicios):
+        meses, regional, proyecto = [], "", ""
+        for k, (ini, nombre_mes) in enumerate(inicios):
             fin = (inicios[k + 1][0] if k + 1 < len(inicios) else ancho) - 1
-            bloques.append((nombre, c, fin))
-        elegido = next((b for b in bloques if _plano(b[0]) == MESES_ES[mes - 1]), None) or bloques[-1]
-        nombre_mes, ini, fin = elegido
-        semanas = []
-        for c in range(ini, fin + 1):
-            if _plano(r_pas[c]) == "plan":
-                semanas.append((str(r_sem[c]).strip(), c))
-        reg = {"Semanal": None, "Acumulado": None}
-        regional = proyecto = ""
-        for r in filas[i_h + 1:]:
-            if r[c0] is None or _plano(region) not in _plano(r[c0]):
+            semanas = [(str(r_sem[c]).strip(), c) for c in range(ini, fin + 1) if _plano(r_pas[c]) == "plan"]
+            if not semanas:
                 continue
-            tipo = str(r[c0 + 2]).strip().capitalize()
-            if tipo not in reg or reg[tipo] is not None:
+            reg = {"Semanal": None, "Acumulado": None}
+            for r in filas[i_h + 1:]:
+                if r[c0] is None or _plano(region) not in _plano(r[c0]):
+                    continue
+                tipo = str(r[c0 + 2]).strip().capitalize()
+                if tipo not in reg or reg[tipo] is not None:
+                    continue
+                regional, proyecto = str(r[c0]).strip(), str(r[c0 + 1] or "").strip()
+                reg[tipo] = [(r[c], r[c + 1], r[c + 2]) for _, c in semanas]
+            if all(v is None for v in reg.values()):
                 continue
-            regional, proyecto = str(r[c0]).strip(), str(r[c0 + 1] or "").strip()
-            reg[tipo] = [(r[c], r[c + 1], r[c + 2]) for _, c in semanas]
-        if not semanas or all(v is None for v in reg.values()):
+            meses.append({"mes": nombre_mes, "semanas": [w for w, _ in semanas],
+                          "filas": {t: v for t, v in reg.items() if v is not None}})
+        if not meses:
             raise ValueError(f"No encontré la regional «{region}» en la hoja «{h}».")
-        return {"mes": nombre_mes, "regional": regional, "proyecto": proyecto,
-                "semanas": [w for w, _ in semanas], "filas": {k: v for k, v in reg.items() if v is not None}}
+        nums = [i for i, m in enumerate(MESES_ES) if any(_plano(x["mes"]) == m for x in meses)]
+        trimestre = f"Q{(min(nums) // 3) + 1}" if nums else ""
+        actual = next((m["mes"] for m in meses if _plano(m["mes"]) == MESES_ES[mes - 1]), "")
+        return {"trimestre": trimestre, "regional": regional, "proyecto": proyecto,
+                "mes_actual": actual, "meses": meses}
     raise ValueError("No encontré la tabla del SPI (columnas Regional, Proyecto y Tipo con "
                      "Plan, Actual y SPI).")
 
 
+def _spi_total_mes(mes_d: dict) -> dict:
+    """Resumen de un mes en una sola columna: Semanal = suma del mes; Acumulado = último dato del mes."""
+    def num(v):
+        return v if isinstance(v, (int, float)) else None
+    out = {}
+    for tipo, vals in mes_d["filas"].items():
+        if tipo == "Semanal":
+            pl = [num(v[0]) for v in vals if num(v[0]) is not None]
+            ac = [num(v[1]) for v in vals if num(v[1]) is not None]
+            p, a_ = (sum(pl) if pl else None), (sum(ac) if ac else None)
+            out[tipo] = (p, a_, (a_ / p) if (p and a_ is not None) else None)
+        else:
+            con_dato = [v for v in vals if num(v[1]) is not None]
+            out[tipo] = (con_dato or vals)[-1]
+    return out
+
+
 @st.cache_data(show_spinner=False)
 def spi_imagen(datos: dict, semana_actual: str = ""):
-    """Panel del SPI con el estilo oscuro del gráfico: cada semana tiene sus columnas
-    Plan, Actual y SPI (el SPI en una etiqueta de color). Los anchos se miden con la tipografía
-    disponible, para que nada se encime. Devuelve (uri PNG, proporción ancho/alto)."""
+    """Panel del SPI del trimestre con el estilo oscuro del gráfico. Cada mes es un bloque: el mes
+    actual se despliega por semanas (Plan, Actual y SPI) con la semana de hoy marcada; los demás
+    meses van resumidos en una columna. Los anchos se miden con la tipografía disponible."""
     from PIL import Image, ImageDraw
     S = 2                                           # sobremuestreo para que se vea nítido
-    f_tit, f_sub = _ct_fuente(21 * S, True), _ct_fuente(14 * S)
-    f_cab, f_men = _ct_fuente(17 * S, True), _ct_fuente(13 * S, True)
-    f_num, f_pl = _ct_fuente(21 * S, True), _ct_fuente(19 * S)
+    f_tit, f_sub = _ct_fuente(22 * S, True), _ct_fuente(14 * S)
+    f_cab, f_men = _ct_fuente(16 * S, True), _ct_fuente(12 * S, True)
+    f_num, f_pl = _ct_fuente(20 * S, True), _ct_fuente(18 * S)
     f_pil, f_lab = _ct_fuente(15 * S, True), _ct_fuente(16 * S, True)
+    f_mes = _ct_fuente(16 * S, True)
     medidor = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
 
     def ancho(txt, fuente):
@@ -2719,20 +2740,28 @@ def spi_imagen(datos: dict, semana_actual: str = ""):
         return "" if v is None or v == "" else (
             f"{int(round(v)):,}" if isinstance(v, (int, float)) else str(v))
 
-    n = len(datos["semanas"])
-    filas = list(datos["filas"].items())
     nombre = datos["regional"].replace("_", " ")
-    # anchos de columna según el contenido
-    todos = [v for _, vals in filas for fila in vals for v in fila[:2]]
-    w_pl = max([ancho(fmt(v), f_pl) for v in todos] + [ancho("Plan", f_men)]) + 26
-    w_ac = max([ancho(fmt(v), f_num) for v in todos] + [ancho("Actual", f_men)]) + 26
-    w_sp = max(ancho("100%", f_pil) + 34, ancho("SPI", f_men) + 30)
-    w_gr = w_pl + w_ac + w_sp                       # ancho de cada semana
-    w_lab = max(ancho(f"SPI {datos['mes']}", f_tit), ancho(nombre, f_sub),
-                *(ancho(t, f_lab) for t, _ in filas)) + 28
-    pad, h_sem, h_sub, h_fila = 6, 34, 24, 46
-    W = int((w_lab + w_gr * n + 2 * pad) * S)
-    H = int((h_sem + h_sub + h_fila * len(filas) + 2 * pad) * S)
+    tipos = [t for t in ("Semanal", "Acumulado") if any(t in m["filas"] for m in datos["meses"])]
+    # columnas: un grupo (Plan, Actual, SPI) por semana del mes actual o por mes resumido
+    grupos = []                                      # (mes, rotulo, valores por tipo, es_mes_actual, es_semana_actual)
+    for m in datos["meses"]:
+        es_act = _plano(m["mes"]) == _plano(datos.get("mes_actual", ""))
+        if es_act:
+            for k, sem in enumerate(m["semanas"]):
+                grupos.append((m["mes"], sem, {t: m["filas"][t][k] for t in m["filas"]}, True, sem == semana_actual))
+        else:
+            tot = _spi_total_mes(m)
+            grupos.append((m["mes"], "Total mes", tot, False, False))
+    todos = [v for g in grupos for t in tipos if t in g[2] for v in g[2][t][:2]]
+    w_pl = max([ancho(fmt(v), f_pl) for v in todos] + [ancho("Plan", f_men)]) + 16
+    w_ac = max([ancho(fmt(v), f_num) for v in todos] + [ancho("Actual", f_men)]) + 16
+    w_sp = max(ancho("100%", f_pil) + 28, ancho("SPI", f_men) + 22)
+    w_gr = w_pl + w_ac + w_sp
+    titulo = f"SPI {datos.get('trimestre', '')}".strip()
+    w_lab = max(ancho(titulo, f_tit), ancho(nombre, f_sub), *(ancho(t, f_lab) for t in tipos)) + 26
+    pad, h_mes, h_sem, h_sub, h_fila = 6, 34, 28, 22, 44
+    W = int((w_lab + w_gr * len(grupos) + 2 * pad) * S)
+    H = int((h_mes + h_sem + h_sub + h_fila * len(tipos) + 2 * pad) * S)
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     BLANCO, MUTE = (255, 255, 255, 255), (205, 188, 190, 255)
@@ -2740,47 +2769,73 @@ def spi_imagen(datos: dict, semana_actual: str = ""):
     d.rounded_rectangle((0, 0, W - 1, H - 1), radius=14 * S, fill=(255, 255, 255, 16),
                         outline=(255, 255, 255, 70), width=S)
     x0, y0 = pad * S, pad * S
-    y_datos = y0 + (h_sem + h_sub) * S
-    # título del panel (columna izquierda, sobre las cabeceras)
-    d.text((x0 + 14 * S, y0 + (h_sem + h_sub) * S * 0.36), f"SPI {datos['mes']}", font=f_tit,
-           fill=BLANCO, anchor="lm")
-    d.text((x0 + 14 * S, y0 + (h_sem + h_sub) * S * 0.70), nombre, font=f_sub, fill=MUTE, anchor="lm")
+    y_sem = y0 + h_mes * S
+    y_datos = y0 + (h_mes + h_sem + h_sub) * S
+    # resalta con una banda tenue todo el bloque del mes actual
+    gx0 = [x0 + int((w_lab + w_gr * k) * S) for k in range(len(grupos))]
+    for k, g in enumerate(grupos):
+        if g[3]:
+            d.rectangle((gx0[k], y0 + 4 * S, gx0[k] + int(w_gr * S), H - y0 - 4 * S), fill=(226, 35, 26, 30))
+    # título del panel (columna izquierda)
+    h_cab = h_mes + h_sem + h_sub
+    d.text((x0 + 14 * S, y0 + h_cab * S * 0.36), titulo, font=f_tit, fill=BLANCO, anchor="lm")
+    d.text((x0 + 14 * S, y0 + h_cab * S * 0.68), nombre, font=f_sub, fill=MUTE, anchor="lm")
     d.line((x0 + 10 * S, y_datos, W - x0 - 10 * S, y_datos), fill=(255, 255, 255, 60), width=S)
 
-    for k, sem in enumerate(datos["semanas"]):
-        gx = x0 + (w_lab + w_gr * k) * S                          # inicio del grupo de la semana
-        c_pl = gx + w_pl * S // 2
-        c_ac = gx + (w_pl + w_ac // 2) * S
-        c_sp = gx + int((w_pl + w_ac + w_sp / 2) * S)
-        # separador vertical de la semana
-        d.line((gx, y0 + 8 * S, gx, H - y0 - 8 * S), fill=(255, 255, 255, 55), width=S)
-        # cabecera: semana y subtítulos
-        cx, cy = gx + w_gr * S // 2, y0 + h_sem * S // 2
-        if sem == semana_actual:
-            d.rounded_rectangle((cx - 36 * S, cy - 14 * S, cx + 36 * S, cy + 14 * S), radius=14 * S,
+    # cabecera de meses (abarca todas las columnas del mes)
+    i = 0
+    while i < len(grupos):
+        j = i
+        while j + 1 < len(grupos) and grupos[j + 1][0] == grupos[i][0]:
+            j += 1
+        es_act = grupos[i][3]
+        cx = (gx0[i] + gx0[j] + int(w_gr * S)) // 2
+        cy = y0 + h_mes * S // 2
+        etq = str(grupos[i][0]).strip().capitalize()
+        if es_act:
+            etq = f"{etq} · mes actual"
+            pw = int(ancho(etq, f_mes) + 28) * S
+            d.rounded_rectangle((cx - pw // 2, cy - 14 * S, cx + pw // 2, cy + 14 * S), radius=14 * S,
                                 fill=(226, 35, 26, 255), outline=(255, 255, 255, 220), width=S)
-            d.text((cx, cy), sem, font=f_cab, fill=BLANCO, anchor="mm")
+            d.text((cx, cy), etq, font=f_mes, fill=BLANCO, anchor="mm")
         else:
-            d.text((cx, cy), sem, font=f_cab, fill=MUTE, anchor="mm")
-        ys = y0 + (h_sem + h_sub // 2) * S
+            d.text((cx, cy), etq, font=f_mes, fill=BLANCO, anchor="mm")
+        i = j + 1
+
+    for k, (mes_g, rotulo, vals, es_act, es_sem) in enumerate(grupos):
+        gx = gx0[k]
+        c_pl = gx + int(w_pl * S) // 2
+        c_ac = gx + int((w_pl + w_ac / 2) * S)
+        c_sp = gx + int((w_pl + w_ac + w_sp / 2) * S)
+        inicio_mes = k == 0 or grupos[k - 1][0] != mes_g
+        d.line((gx, (y0 + 8 * S) if inicio_mes else y_sem, gx, H - y0 - 8 * S),
+               fill=(255, 255, 255, 55 if inicio_mes else 38), width=S)   # entre semanas no cruza el nombre del mes
+        cx, cy = gx + int(w_gr * S) // 2, y_sem + h_sem * S // 2
+        if es_sem:
+            d.rounded_rectangle((cx - 34 * S, cy - 12 * S, cx + 34 * S, cy + 12 * S), radius=12 * S,
+                                fill=(226, 35, 26, 255), outline=(255, 255, 255, 220), width=S)
+            d.text((cx, cy), rotulo, font=f_cab, fill=BLANCO, anchor="mm")
+        else:
+            d.text((cx, cy), rotulo, font=f_cab, fill=MUTE, anchor="mm")
+        ys = y_sem + (h_sem + h_sub // 2) * S
         d.text((c_pl, ys), "Plan", font=f_men, fill=MUTE, anchor="mm")
         d.text((c_ac, ys), "Actual", font=f_men, fill=(255, 170, 160, 255), anchor="mm")
         d.text((c_sp, ys), "SPI", font=f_men, fill=MUTE, anchor="mm")
-        # datos
-        for fi, (tipo, vals) in enumerate(filas):
-            pl, ac, spi = vals[k]
+        for fi, tipo in enumerate(tipos):
+            if tipo not in vals:
+                continue
+            pl, ac, spi = vals[tipo]
             cy = y_datos + (fi * h_fila + h_fila // 2) * S
             d.text((c_pl, cy), fmt(pl), font=f_pl, fill=MUTE, anchor="mm")
             d.text((c_ac, cy), fmt(ac), font=f_num, fill=BLANCO, anchor="mm")
             if isinstance(spi, (int, float)):
                 col = VERDE if spi >= 1 else AMBAR if spi >= 0.9 else ROJO
-                pw, ph = int((w_sp - 16) * S), 26 * S
+                pw, ph = int((w_sp - 14) * S), 26 * S
                 d.rounded_rectangle((c_sp - pw // 2, cy - ph // 2, c_sp + pw // 2, cy + ph // 2),
                                     radius=ph // 2, fill=col + (70,), outline=col + (255,), width=S)
                 claro = tuple(int(c + (255 - c) * 0.55) for c in col)
                 d.text((c_sp, cy), f"{spi * 100:.0f}%", font=f_pil, fill=claro + (255,), anchor="mm")
-    # etiquetas de fila y separadores horizontales
-    for fi, (tipo, _) in enumerate(filas):
+    for fi, tipo in enumerate(tipos):
         cy = y_datos + (fi * h_fila + h_fila // 2) * S
         d.text((x0 + 14 * S, cy), tipo, font=f_lab, fill=BLANCO, anchor="lm")
         if fi > 0:
@@ -2874,7 +2929,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     y_meta = (y_ok + y_nok) / 2
     con_chips = len(regiones) > 1
     y_top = R + (1.75 if con_chips else 0.85)
-    extra_t = 66 if spi_uri else 0         # espacio extra arriba para el cuadro SPI
+    extra_t = 98 if spi_uri else 0         # espacio extra arriba para el cuadro SPI
     alto = int(max(600, 80 * (R + 1) + 120 + (60 if con_chips else 0)) * escala) + int(extra_t * escala)
     px_y = (alto - (90 + extra_t) * escala) / (y_top - 0.15)               # píxeles por unidad vertical (aprox.)
     rx, ry = 10 * escala * 100 / 1400, 10 * escala / px_y   # esquinas de ~10 px
@@ -3095,7 +3150,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         caja_px = mt_px - 22
         fig.add_layout_image(dict(
             source=uri_s, xref="paper", yref="paper", x=0.5, y=1 + 8 / plot_h,
-            xanchor="center", yanchor="bottom", sizex=0.82, sizey=caja_px / plot_h,
+            xanchor="center", yanchor="bottom", sizex=0.94, sizey=caja_px / plot_h,
             sizing="contain", layer="above", opacity=1))
     fig.add_layout_image(dict(
         source=fondo_oscuro(1400, alto), xref="paper", yref="paper", x=0, y=1, sizex=1, sizey=1,
@@ -3164,8 +3219,8 @@ with tab_p:
                 _spi_d = spi_leer(f_spi.getvalue(), _mes_hoy, "centro")
                 spi_uri = spi_imagen(_spi_d, f"W{datetime.datetime.now(ZoneInfo('America/Bogota')).isocalendar()[1]}")
                 if not presentacion:
-                    st.caption(f"📈 Cuadro SPI: {_spi_d['regional']} · {_spi_d['mes']} · "
-                               f"archivo {f_spi.name}. Reemplaza al título del gráfico.")
+                    st.caption(f"📈 Cuadro SPI {_spi_d['trimestre']}: {_spi_d['regional']} · "
+                               f"{len(_spi_d['meses'])} meses · archivo {f_spi.name}. Reemplaza al título del gráfico.")
             except Exception as e:  # noqa: BLE001
                 _msg = ("el archivo no es un Excel .xlsx válido" if "zip" in str(e).lower() else str(e))
                 st.warning(f"No pude leer el SPI: {_msg}. Se muestra el título en su lugar.")
