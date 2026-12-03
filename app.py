@@ -676,7 +676,7 @@ def procesar_archivos(rf_bytes, rf_nombre, bl_bytes, bl_nombre, sitios: tuple, p
     col_prop = mbl.get("propietario estructura")
     if col_prop:
         _pp = pd.DataFrame({"k": bl[mbl["sitio"]].map(_plano),
-                            "p": bl[col_prop].map(lambda x: "Claro" if _plano(x) == "claro" else "Cosite")})
+                            "p": bl[col_prop].map(lambda x: str(x).strip() if pd.notna(x) and str(x).strip() else "Sin propietario")})
         dueno_sitio = _pp.drop_duplicates("k").set_index("k")["p"]
     else:
         dueno_sitio = None
@@ -690,7 +690,7 @@ def procesar_archivos(rf_bytes, rf_nombre, bl_bytes, bl_nombre, sitios: tuple, p
 
     det = pd.DataFrame({"Sitio": list(sitios), "Territorio": terr_sitio})
     if dueno_sitio is not None:
-        det["Propietario"] = [dueno_sitio.get(k, "Cosite") for k in claves]
+        det["Propietario"] = [dueno_sitio.get(k, "No está en baseline") for k in claves]
     faltantes = []
     for clave_h, candidatos in HITO_RF.items():
         col = next((mrf[c] for c in candidatos if c in mrf), None)
@@ -913,9 +913,11 @@ def obtener_lista(ver, terr_sel, modo):
         elif clave_p != "Meta":
             d = d[d["Caja presentación"] == clave_p]
         if clave_p in CAJAS_CLARO_COSITE:
-            d = d.assign(**{"Claro / Cosite": claro_o_cosite(d)})
+            _cc = claro_o_cosite(d)
+            # La columna muestra de quién es la estructura (ATC, UniRed, Claro...); el filtro usa Claro/Cosite
+            d = d.assign(**{"Claro / Cosite": d["Propietario"] if "Propietario" in d.columns else _cc})
             if sub_p in ("Claro", "Cosite"):
-                d = d[d["Claro / Cosite"] == sub_p]
+                d = d[_cc.reindex(d.index) == sub_p]
         titulo_lista = PREFIJO_PRES + clave_p + (f" · {sub_p}" if sub_p else "")
     else:
         clave = _norm(ver)
@@ -928,7 +930,11 @@ def obtener_lista(ver, terr_sel, modo):
 
     columnas = ["Sitio", "Territorio", "Etapa"]
     if "Claro / Cosite" in d.columns:
-        columnas.append("Claro / Cosite")
+        if "Propietario" in d.columns:
+            d = d.rename(columns={"Claro / Cosite": "Propietario estructura"})
+            columnas.append("Propietario estructura")
+        else:
+            columnas.append("Claro / Cosite")
     if "Trabajos" in d.columns:
         columnas.append("Trabajos")
     if col_fecha:
@@ -2422,7 +2428,8 @@ def claro_o_cosite(d):
     """«Claro» o «Cosite» por sitio: según Propietario Estructura del baseline (todo lo que no
     diga Claro es Cosite); si no hay esa columna, según el estado de la carga."""
     if "Propietario" in d.columns:
-        return d["Propietario"].where(d["Propietario"] == "Claro", "Cosite")
+        es_claro = d["Propietario"].map(_plano) == "claro"
+        return pd.Series(np.where(es_claro, "Claro", "Cosite"), index=d.index)
     if "Estado carga" in d.columns:
         return pd.Series(np.where(d["Estado carga"] == "Cosite", "Cosite", "Claro"), index=d.index)
     return pd.Series("Claro", index=d.index)
