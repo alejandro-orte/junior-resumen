@@ -4491,7 +4491,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     # (clave, etiqueta, n, x0, x1, y, tamaño del número)
     META = (2, 21)
     PAD = (31, 50)
-    HIJO = (67, 86)
+    HIJO = (67, 88)
     nodos = [("Meta", etiqueta_meta, n_meta, *META, y_meta, 42 * escala),
              ("RFIC OK", "RFIC OK", n_ok, *PAD, y_ok, 36 * escala),
              ("RFIC NOK", "RFIC NOK", n_nok, *PAD, y_nok, 36 * escala)]
@@ -4580,21 +4580,21 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                            y0=ya + 0.07, y1=ya + 0.07 + 0.05))
         h_px = h * px_y
         anot.append(dict(x=x0 + 1.4, y=y, yshift=0.14 * h_px, text=f"<b>{n:,}</b>", showarrow=False,
-                         font=dict(size=min(tam, 0.36 * h_px), color="#ffffff"),
+                         font=dict(size=min(tam * 1.14, 0.40 * h_px), color="#ffffff"),
                          xanchor="left", yanchor="middle"))
         anot.append(dict(x=x0 + 1.4, y=y, yshift=-0.2 * h_px, text=f"<b>{etq}</b>", showarrow=False,
-                         font=dict(size=min(15 * escala, 0.19 * h_px), color=TXT.get(clave, col)),
+                         font=dict(size=min(16.5 * escala, 0.21 * h_px), color=TXT.get(clave, col)),
                          xanchor="left", yanchor="middle"))
         if clave != "Meta":
             anot.append(dict(x=x1 - 1.2, y=y, yshift=0.14 * h_px, text=f"<b>{pc:.0f}%</b>",
-                             showarrow=False, font=dict(size=min(21 * escala, 0.3 * h_px),
+                             showarrow=False, font=dict(size=min(23.5 * escala, 0.33 * h_px),
                                                         color="#ffffff"),
                              xanchor="right", yanchor="middle"))
         abajo = clave in CLAVES_ABAJO
         if clave in divisiones:
             # Claro / Cosite: dos píldoras FUERA de la tarjeta, unidas a ella por un conector
             n_cl, n_co = divisiones[clave]
-            fs = min(12.5 * escala, 0.21 * h_px)
+            fs = min(13.5 * escala, 0.23 * h_px)
             pad = 2
             ppu = 11.0 * escala if escala else 11.0        # píxeles por unidad horizontal (aprox.)
             hp = 0.34                                        # alto de la píldora (unidades y)
@@ -4674,7 +4674,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                 xanchor="left", yanchor="top", sizing="stretch", layer="above", opacity=1))
             etq_r = "Todas" if rg == "Todas" else rg.replace("Bogota ", "").replace("Bogotá ", "")
             anot.append(dict(x=(x0 + x1) / 2, y=yc + 0.055 * (hch + 0.06), text=f"<b>{etq_r}</b>", showarrow=False,
-                             font=dict(size=16 * escala, color="#ffffff" if activo else "#d9c9cb"),
+                             font=dict(size=17.5 * escala, color="#ffffff" if activo else "#d9c9cb"),
                              xanchor="center", yanchor="middle"))
             for fx in (x0 + 0.25 * ancho, (x0 + x1) / 2, x0 + 0.75 * ancho):
                 xs_clic.append(fx); ys_clic.append(yc); claves_clic.append("reg::" + rg)
