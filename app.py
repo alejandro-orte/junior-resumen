@@ -4471,6 +4471,38 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
 
     formas, anot, flechas = [], [], []
 
+    def bloque3d(xa, xb, ya_, yb_, rx_, ry_, prof_y, prof_x, cara, borde, canto, ancho=2, gloss=1.0):
+        """Casilla con volumen: sombra, canto con grosor, cara sólida con degradado, filo luminoso y
+        reflejo. Todo en coordenadas del gráfico, así lo que se ve coincide con lo que se pulsa."""
+        def ruta(dx=0.0, dy=0.0):
+            a0, a1, b0, b1 = xa + dx, xb + dx, ya_ + dy, yb_ + dy
+            return (f"M {a0 + rx_},{b0} L {a1 - rx_},{b0} Q {a1},{b0} {a1},{b0 + ry_} "
+                    f"L {a1},{b1 - ry_} Q {a1},{b1} {a1 - rx_},{b1} L {a0 + rx_},{b1} "
+                    f"Q {a0},{b1} {a0},{b1 - ry_} L {a0},{b0 + ry_} Q {a0},{b0} {a0 + rx_},{b0} Z")
+        for k, (m, al) in enumerate(((3.0, .12), (2.2, .18), (1.5, .26))):                # sombra difusa
+            formas.append(dict(type="path", layer="below", path=ruta(prof_x * m * .8, -prof_y * m),
+                               fillcolor=f"rgba(0,0,0,{al})", line_width=0))
+        for k in range(3, 0, -1):                                                         # canto con grosor
+            f = k / 3
+            formas.append(dict(type="path", layer="below", path=ruta(0, -prof_y * f),
+                               fillcolor=canto, line=dict(color=borde, width=0.6 if k < 3 else ancho)))
+        formas.append(dict(type="path", layer="below", path=ruta(), fillcolor="#160a0c", line_width=0))
+        formas.append(dict(type="path", layer="below", path=ruta(), fillcolor=cara,
+                           line=dict(color=borde, width=ancho)))
+        alto = yb_ - ya_
+        ix0, ix1 = xa + rx_ * 0.55, xb - rx_ * 0.55
+        for k in range(1, 9):                                                              # degradado de luz (suave)
+            formas.append(dict(type="rect", layer="below", line_width=0,
+                               fillcolor=f"rgba(255,255,255,{0.028 * gloss})", x0=ix0, x1=ix1,
+                               y0=yb_ - alto * (0.14 + 0.08 * k), y1=yb_ - .028))
+        for k in range(1, 7):                                                              # base más oscura
+            formas.append(dict(type="rect", layer="below", line_width=0,
+                               fillcolor="rgba(0,0,0,.05)", x0=ix0, x1=ix1,
+                               y0=ya_ + .028, y1=ya_ + alto * (0.06 + 0.07 * k)))
+        formas.append(dict(type="rect", layer="below", line_width=0,
+                           fillcolor=f"rgba(255,255,255,{.5 * gloss})", x0=xa + rx_ * 1.0, x1=xb - rx_ * 1.0,
+                           y0=yb_ - .05, y1=yb_ - .026))                                  # filo superior
+
     def codo(x_ini, y_ini, x_bus, x_fin, y_fin, color):
         """Línea con esquinas redondeadas: sale del padre, sube/baja por el bus y entra a la caja."""
         d = f"M {x_ini},{y_ini} "
@@ -4499,30 +4531,8 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     for clave, etq, n, x0, x1, y, tam in nodos:
         col = COL.get(clave, GRIS)
         ya, yb = y - h / 2, y + h / 2
-        def _ruta(dx=0.0, dy=0.0):
-            a0, a1, b0, b1 = x0 + dx, x1 + dx, ya + dy, yb + dy
-            return (f"M {a0 + rx},{b0} L {a1 - rx},{b0} Q {a1},{b0} {a1},{b0 + ry} "
-                    f"L {a1},{b1 - ry} Q {a1},{b1} {a1 - rx},{b1} L {a0 + rx},{b1} "
-                    f"Q {a0},{b1} {a0},{b1 - ry} L {a0},{b0 + ry} Q {a0},{b0} {a0 + rx},{b0} Z")
-        # --- Efecto 3D: sombra proyectada, canto (grosor) oscuro, cara sólida y brillo superior ---
-        d_y = 7 / px_y                                   # grosor del canto (unidades y)
-        d_x = 4 / (11.0 * escala)                        # desplazamiento horizontal de la sombra
-        formas.append(dict(type="path", layer="below", path=_ruta(d_x * 1.6, -d_y * 2.4),
-                           fillcolor="rgba(0,0,0,.20)", line_width=0))
-        formas.append(dict(type="path", layer="below", path=_ruta(d_x, -d_y * 1.7),
-                           fillcolor="rgba(0,0,0,.30)", line_width=0))
-        formas.append(dict(type="path", layer="below", path=_ruta(0, -d_y),
-                           fillcolor=_rgba(col, .55), line=dict(color=_rgba(col, .75), width=2)))
-        formas.append(dict(type="path", layer="below", path=_ruta(),
-                           fillcolor="#160a0c", line_width=0))                       # base opaca de la cara
-        formas.append(dict(
-            type="path", layer="below", path=_ruta(),
-            fillcolor=_rgba(col, .20), line=dict(color=col, width=2)))
-        # brillo: franja clara en la mitad superior y filo luminoso arriba
-        formas.append(dict(type="rect", layer="below", line_width=0, fillcolor="rgba(255,255,255,.06)",
-                           x0=x0 + rx * 0.6, x1=x1 - rx * 0.6, y0=y + 0.02, y1=yb - 0.035))
-        formas.append(dict(type="rect", layer="below", line_width=0, fillcolor="rgba(255,255,255,.34)",
-                           x0=x0 + rx * 1.1, x1=x1 - rx * 1.1, y0=yb - 0.05, y1=yb - 0.028))
+        bloque3d(x0, x1, ya, yb, rx, ry, 9 / px_y, 4 / (11.0 * escala),
+                 _rgba(col, .20), col, _rgba(col, .50), ancho=2)
         pc = 100.0 if clave == "Meta" else pct(n, n_meta)
         # barra de avance (sobre la meta)
         anc = (x1 - x0) - 2 * rx - 0.4
@@ -4554,20 +4564,21 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
             rxp, ryp = 6 * escala * 100 / 1400, 6 * escala / px_y
             pils = []
             # Cosite = relleno azul (siempre); Claro = solo contorno con el color de la tarjeta
-            for sub, n_sub, col_f, col_b in (("Cosite", n_co, "rgba(40,120,215,.72)", "#7fc0ff"),
-                                             ("Claro", n_cl, _rgba(col, .10), aclarar(col, .15))):
+            for sub, n_sub, col_f, col_b, col_c in (
+                    ("Cosite", n_co, "rgba(40,120,215,.78)", "#7fc0ff", "rgba(18,60,135,.95)"),
+                    ("Claro", n_cl, _rgba(col, .16), aclarar(col, .15), _rgba(col, .50))):
                 wu = (len(f"{sub} {n_sub:,}") * 0.62 * fs + 2 * (pad + 1) + 8) / ppu
-                pils.append((sub, n_sub, col_f, col_b, wu))
+                pils.append((sub, n_sub, col_f, col_b, col_c, wu))
             col_con = _rgba(col, .85)
             if abajo:
                 # debajo de la tarjeta, lado a lado y centradas; el conector baja del centro y se reparte
                 gap_u = 10 / ppu
-                tot = sum(p[4] for p in pils) + gap_u
+                tot = sum(p[5] for p in pils) + gap_u
                 xi = (x0 + x1) / 2 - tot / 2
                 yp = ya - 0.62
                 y_t = yp + hp / 2 + 0.16                    # altura de la barra horizontal del conector
                 cx_p = []
-                for sub, n_sub, col_f, col_b, wu in pils:
+                for sub, n_sub, col_f, col_b, col_c, wu in pils:
                     cx_p.append((xi, xi + wu)); xi += wu + gap_u
                 xm = (x0 + x1) / 2
                 formas.append(dict(type="path", layer="below", fillcolor="rgba(0,0,0,0)",
@@ -4589,17 +4600,11 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                                          f"M {xb_c},{ys_pp[1]} L {xa0 - 0.4},{ys_pp[1]}")))
                 for yy_ in ys_pp:
                     flechas.append((xa0 - 0.4, yy_, col))
-                pos = [(p, xa0, xa0 + p[4], ys_pp[k]) for k, p in enumerate(pils)]
-            for (sub, n_sub, col_f, col_b, wu), xa_p, xb_p, yp in pos:
+                pos = [(p, xa0, xa0 + p[5], ys_pp[k]) for k, p in enumerate(pils)]
+            for (sub, n_sub, col_f, col_b, col_c, wu), xa_p, xb_p, yp in pos:
                 # la píldora se dibuja en coordenadas del gráfico: lo que se ve es lo que se pulsa
-                formas.append(dict(
-                    type="path", layer="below",
-                    path=(f"M {xa_p + rxp},{yp - hp / 2} L {xb_p - rxp},{yp - hp / 2} "
-                          f"Q {xb_p},{yp - hp / 2} {xb_p},{yp - hp / 2 + ryp} "
-                          f"L {xb_p},{yp + hp / 2 - ryp} Q {xb_p},{yp + hp / 2} {xb_p - rxp},{yp + hp / 2} "
-                          f"L {xa_p + rxp},{yp + hp / 2} Q {xa_p},{yp + hp / 2} {xa_p},{yp + hp / 2 - ryp} "
-                          f"L {xa_p},{yp - hp / 2 + ryp} Q {xa_p},{yp - hp / 2} {xa_p + rxp},{yp - hp / 2} Z"),
-                    fillcolor=col_f, line=dict(color=col_b, width=1.8)))
+                bloque3d(xa_p, xb_p, yp - hp / 2, yp + hp / 2, rxp, ryp, 5 / px_y, 3 / ppu,
+                         col_f, col_b, col_c, ancho=1.6, gloss=1.2)
                 anot.append(dict(
                     x=(xa_p + xb_p) / 2, y=yp, showarrow=False,
                     text=f"{sub} <b>{n_sub:,}</b>", font=dict(size=fs, color="#ffffff"),
