@@ -4499,12 +4499,30 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     for clave, etq, n, x0, x1, y, tam in nodos:
         col = COL.get(clave, GRIS)
         ya, yb = y - h / 2, y + h / 2
+        def _ruta(dx=0.0, dy=0.0):
+            a0, a1, b0, b1 = x0 + dx, x1 + dx, ya + dy, yb + dy
+            return (f"M {a0 + rx},{b0} L {a1 - rx},{b0} Q {a1},{b0} {a1},{b0 + ry} "
+                    f"L {a1},{b1 - ry} Q {a1},{b1} {a1 - rx},{b1} L {a0 + rx},{b1} "
+                    f"Q {a0},{b1} {a0},{b1 - ry} L {a0},{b0 + ry} Q {a0},{b0} {a0 + rx},{b0} Z")
+        # --- Efecto 3D: sombra proyectada, canto (grosor) oscuro, cara sólida y brillo superior ---
+        d_y = 7 / px_y                                   # grosor del canto (unidades y)
+        d_x = 4 / (11.0 * escala)                        # desplazamiento horizontal de la sombra
+        formas.append(dict(type="path", layer="below", path=_ruta(d_x * 1.6, -d_y * 2.4),
+                           fillcolor="rgba(0,0,0,.20)", line_width=0))
+        formas.append(dict(type="path", layer="below", path=_ruta(d_x, -d_y * 1.7),
+                           fillcolor="rgba(0,0,0,.30)", line_width=0))
+        formas.append(dict(type="path", layer="below", path=_ruta(0, -d_y),
+                           fillcolor=_rgba(col, .55), line=dict(color=_rgba(col, .75), width=2)))
+        formas.append(dict(type="path", layer="below", path=_ruta(),
+                           fillcolor="#160a0c", line_width=0))                       # base opaca de la cara
         formas.append(dict(
-            type="path", layer="below",
-            path=(f"M {x0 + rx},{ya} L {x1 - rx},{ya} Q {x1},{ya} {x1},{ya + ry} "
-                  f"L {x1},{yb - ry} Q {x1},{yb} {x1 - rx},{yb} L {x0 + rx},{yb} "
-                  f"Q {x0},{yb} {x0},{yb - ry} L {x0},{ya + ry} Q {x0},{ya} {x0 + rx},{ya} Z"),
-            fillcolor=_rgba(col, .16), line=dict(color=col, width=2)))
+            type="path", layer="below", path=_ruta(),
+            fillcolor=_rgba(col, .20), line=dict(color=col, width=2)))
+        # brillo: franja clara en la mitad superior y filo luminoso arriba
+        formas.append(dict(type="rect", layer="below", line_width=0, fillcolor="rgba(255,255,255,.06)",
+                           x0=x0 + rx * 0.6, x1=x1 - rx * 0.6, y0=y + 0.02, y1=yb - 0.035))
+        formas.append(dict(type="rect", layer="below", line_width=0, fillcolor="rgba(255,255,255,.34)",
+                           x0=x0 + rx * 1.1, x1=x1 - rx * 1.1, y0=yb - 0.05, y1=yb - 0.028))
         pc = 100.0 if clave == "Meta" else pct(n, n_meta)
         # barra de avance (sobre la meta)
         anc = (x1 - x0) - 2 * rx - 0.4
