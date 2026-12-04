@@ -4786,19 +4786,9 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         uri, aspecto = logo_uri
         y_base = 0.45
         alto_logo = max(min(2.4, (y_meta - h / 2 - 0.25) - y_base), 0.6)
-        # tarjeta de cristal detrás del logo (mismo estilo que las demás): así queda integrado, no pegado
-        _x0, _x1 = 0.9, 25.1
-        _y0, _y1 = y_base - 0.12, y_base + alto_logo + 0.12
-        _rx, _ry = 9 * escala * 100 / 1400, 9 * escala / px_y
-        fig.add_shape(dict(
-            type="path", layer="below", fillcolor="rgba(255,255,255,0.06)",
-            line=dict(color="rgba(150,190,255,0.55)", width=1.6),
-            path=(f"M {_x0 + _rx},{_y0} L {_x1 - _rx},{_y0} Q {_x1},{_y0} {_x1},{_y0 + _ry} "
-                  f"L {_x1},{_y1 - _ry} Q {_x1},{_y1} {_x1 - _rx},{_y1} L {_x0 + _rx},{_y1} "
-                  f"Q {_x0},{_y1} {_x0},{_y1 - _ry} L {_x0},{_y0 + _ry} Q {_x0},{_y0} {_x0 + _rx},{_y0} Z")))
         fig.add_layout_image(dict(
-            source=uri, xref="x", yref="y", x=1.9, y=y_base + 0.05, xanchor="left", yanchor="bottom",
-            sizex=22.4, sizey=max(alto_logo - 0.1, 0.5), sizing="contain", layer="above", opacity=1))
+            source=uri, xref="x", yref="y", x=1.0, y=y_base, xanchor="left", yanchor="bottom",
+            sizex=28.5, sizey=alto_logo, sizing="contain", layer="above", opacity=1))
     if spi_uri:
         uri_s, asp_s = spi_uri
         mt_px = (84 + extra_t) * escala
