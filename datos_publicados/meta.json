@@ -9,7 +9,7 @@
  },
  "versiones": {
   "rf": "268382ad90",
-  "baseline": "98f5e03fbd",
+  "baseline": "ce39c1c662",
   "concepto": "43a40c8169",
   "spi": "df45e755a9",
   "sitios": "55822d327b",
@@ -21,8 +21,8 @@
    "modificado": "04/12/2026 08:47"
   },
   "baseline": {
-   "archivo": "BaseLine30111134.xls",
-   "modificado": "30/11/2026 11:34"
+   "archivo": "BaseLine04120940.xls",
+   "modificado": "04/12/2026 09:41"
   },
   "concepto": {
    "archivo": "PlanBSS04120848.xls",
@@ -39,7 +39,7 @@
  },
  "subidos": {
   "rf": "04/12/2026 08:47",
-  "baseline": "01/12/2026 15:28",
+  "baseline": "04/12/2026 09:42",
   "concepto": "04/12/2026 08:51",
   "spi": "01/12/2026 15:28",
   "sitios": "03/12/2026 09:11",
@@ -48,7 +48,7 @@
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "04/12/2026 09:35",
- "solicitud": "d160156ee7",
+ "publicado": "04/12/2026 09:42",
+ "solicitud": "a498028856",
  "sitios_manual": true
 }
