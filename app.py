@@ -4384,48 +4384,85 @@ def degradado(hex_: str, n: int) -> list:
 
 @st.cache_data(show_spinner=False)
 def chip_degradado(activo: bool, aspecto: float) -> str:
-    """Píldora con degradé (PNG transparente) para el selector de región del árbol."""
-    from PIL import Image, ImageDraw, ImageFilter
+    """Botón de región con volumen (PNG transparente): sombra, canto con grosor, cara con degradé,
+    reflejo brillante arriba y filo de luz. Sirve para el selector de región del árbol."""
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
     S = 3
     H = 64
     W = int(round(H * max(aspecto, 2.0)))
     w, h = W * S, H * S
     marg = 3 * S
-    caja = (marg, marg, w - marg, h - marg)
-    radio = (h - 2 * marg) // 2
-    mascara = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(mascara).rounded_rectangle(caja, radius=radio, fill=255)
-    t = np.linspace(0, 1, h, dtype="float32")[:, None]          # vertical (arriba → abajo)
-    u = np.linspace(0, 1, w, dtype="float32")[None, :]          # horizontal (izquierda → derecha)
+    prof = 7 * S                                                  # grosor del canto
+    caja = (marg, marg, w - marg, h - marg - prof)                # cara del botón
+    radio = (caja[3] - caja[1]) // 2
+
+    def pildora(dy=0, encoge=0):
+        m = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(m).rounded_rectangle(
+            (caja[0] + encoge, caja[1] + dy + encoge, caja[2] - encoge, caja[3] + dy - encoge),
+            radius=max(radio - encoge, 2), fill=255)
+        return m
+
+    t = np.linspace(0, 1, h, dtype="float32")[:, None]            # vertical
+    u = np.linspace(0, 1, w, dtype="float32")[None, :]            # horizontal
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    # sombra proyectada
+    sombra = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sombra.putalpha(pildora(prof + 3 * S).filter(ImageFilter.GaussianBlur(4 * S)).point(lambda v: int(v * 0.55)))
+    img = Image.alpha_composite(img, sombra)
+    # canto (grosor)
+    canto_rgb = (92, 6, 14) if activo else (70, 48, 52)
+    canto = Image.new("RGBA", (w, h), canto_rgb + (0,))
+    canto.putalpha(pildora(prof).point(lambda v: int(v * (1.0 if activo else 0.9))))
+    img = Image.alpha_composite(img, canto)
+    # cara con degradé
     if activo:
-        # degradé bien visible de izquierda a derecha: naranja-rojo → rojo → granate, con sombra abajo
-        c1, c2, c3 = (np.array(c, "float32") for c in ((255, 106, 64), (222, 34, 28), (120, 8, 16)))
+        c1, c2, c3 = (np.array(c, "float32") for c in ((255, 120, 78), (226, 40, 32), (128, 10, 20)))
         mezcla = np.where(u < 0.5, (u / 0.5), ((u - 0.5) / 0.5))[..., None]
         base_h = np.where((u < 0.5)[..., None], c1 * (1 - mezcla) + c2 * mezcla, c2 * (1 - mezcla) + c3 * mezcla)
-        sombra = (1 - 0.30 * t)[:, :, None]                      # abajo ~30 % más oscuro
-        rgb = np.clip(base_h * sombra, 0, 255)
+        vert = (1.18 - 0.42 * np.clip((t - 0.1) / 0.8, 0, 1))[:, :, None]   # luz arriba, sombra abajo
+        rgb = np.clip(base_h * vert, 0, 255)
         a_ = np.full((h, w), 255, "float32")
-        borde, grosor = (255, 255, 255, 235), 2 * S
+        borde, grosor = (255, 255, 255, 240), 2 * S
+        gloss = 120
     else:
         c1, c2 = np.array([255, 255, 255], "float32"), np.array([205, 150, 154], "float32")
-        mezcla = u[..., None]
-        rgb = (c1 * (1 - mezcla) + c2 * mezcla) * np.ones((h, 1, 1), "float32")
-        a_ = np.broadcast_to((0.20 * (1 - t) + 0.04 * t) * 255, (h, w)).astype("float32")
-        borde, grosor = (255, 255, 255, 105), int(1.5 * S)
-    img = Image.fromarray(np.dstack([rgb, a_]).astype("uint8"), "RGBA")
-    # brillo suave en la mitad superior
-    brillo = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(brillo).rounded_rectangle(
-        (marg + 3 * S, marg + 2 * S, w - marg - 3 * S, h // 2), radius=radio // 2,
-        fill=70 if activo else 28)
-    brillo = brillo.filter(ImageFilter.GaussianBlur(5 * S))
-    luz = Image.new("RGBA", (w, h), (255, 255, 255, 0))
-    luz.putalpha(brillo)
+        rgb = (c1 * (1 - u[..., None]) + c2 * u[..., None]) * np.ones((h, 1, 1), "float32")
+        a_ = np.broadcast_to((0.30 * (1 - t) + 0.07 * t) * 255, (h, w)).astype("float32")
+        borde, grosor = (255, 255, 255, 120), int(1.5 * S)
+        gloss = 60
+    cara = Image.fromarray(np.dstack([rgb, a_]).astype("uint8"), "RGBA")
+    base_op = Image.new("RGBA", (w, h), (24, 10, 12, 0))          # base opaca para que el canto no se transparente
+    base_op.putalpha(pildora())
+    img = Image.alpha_composite(img, base_op)
+    cara.putalpha(ImageChops.multiply(cara.getchannel("A"), pildora()))
+    img = Image.alpha_composite(img, cara)
+    # reflejo brillante en la mitad superior (óvalo claro con desvanecido)
+    ref = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(ref).rounded_rectangle(
+        (caja[0] + 5 * S, caja[1] + 2 * S, caja[2] - 5 * S, (caja[1] + caja[3]) // 2 - S),
+        radius=radio // 2, fill=gloss)
+    ref = ref.filter(ImageFilter.GaussianBlur(2.5 * S))
+    ref = ImageChops.multiply(ref, pildora())
+    luz = Image.new("RGBA", (w, h), (255, 255, 255, 0)); luz.putalpha(ref)
     img = Image.alpha_composite(img, luz)
-    # recorte a la píldora y borde
-    alfa_final = Image.composite(img.getchannel("A"), Image.new("L", (w, h), 0), mascara)
-    img.putalpha(alfa_final)
-    ImageDraw.Draw(img).rounded_rectangle(caja, radius=radio, outline=borde, width=grosor)
+    # sombra interior abajo (volumen) y filo de luz arriba
+    inf = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(inf).rounded_rectangle(
+        (caja[0] + 3 * S, (caja[1] + caja[3]) // 2 + 4 * S, caja[2] - 3 * S, caja[3] - S), radius=radio // 2,
+        fill=55 if activo else 25)
+    inf = ImageChops.multiply(inf.filter(ImageFilter.GaussianBlur(4 * S)), pildora())
+    osc = Image.new("RGBA", (w, h), (0, 0, 0, 0)); osc.putalpha(inf)
+    img = Image.alpha_composite(img, osc)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle(caja, radius=radio, outline=borde, width=grosor)
+    filo = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(filo).rounded_rectangle((caja[0] + S, caja[1] + S, caja[2] - S, caja[3] - S),
+                                           radius=radio, outline=255, width=S)
+    filo = ImageChops.multiply(filo, Image.fromarray(
+        (np.clip(1 - t / 0.5, 0, 1) * np.ones((1, w)) * 255).astype("uint8")))        # solo la parte de arriba
+    fl = Image.new("RGBA", (w, h), (255, 255, 255, 0)); fl.putalpha(filo.point(lambda v: int(v * (0.85 if activo else 0.45))))
+    img = Image.alpha_composite(img, fl)
     img = img.resize((W, H), Image.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -4636,7 +4673,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
                 xref="x", yref="y", x=x0 - 0.25, y=yb + 0.03, sizex=ancho + 0.5, sizey=hch + 0.06,
                 xanchor="left", yanchor="top", sizing="stretch", layer="above", opacity=1))
             etq_r = "Todas" if rg == "Todas" else rg.replace("Bogota ", "").replace("Bogotá ", "")
-            anot.append(dict(x=(x0 + x1) / 2, y=yc, text=f"<b>{etq_r}</b>", showarrow=False,
+            anot.append(dict(x=(x0 + x1) / 2, y=yc + 0.055 * (hch + 0.06), text=f"<b>{etq_r}</b>", showarrow=False,
                              font=dict(size=16 * escala, color="#ffffff" if activo else "#d9c9cb"),
                              xanchor="center", yanchor="middle"))
             for fx in (x0 + 0.25 * ancho, (x0 + x1) / 2, x0 + 0.75 * ancho):
