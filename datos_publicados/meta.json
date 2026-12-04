@@ -31,6 +31,10 @@
   "spi": {
    "archivo": "SPI LTE Sitios Existentes 2026_W47.xlsx",
    "modificado": "27/11/2026 23:30"
+  },
+  "crono": {
+   "archivo": "Crono centro Q4_01-12-26.xlsx",
+   "modificado": "01/12/2026 14:08"
   }
  },
  "subidos": {
@@ -45,6 +49,6 @@
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
  "publicado": "04/12/2026 08:48",
- "solicitud": "f346b59af1",
+ "solicitud": "e00706a07d",
  "sitios_manual": true
 }
