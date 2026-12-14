@@ -11,7 +11,7 @@
   "rf": "3fa4ed7897",
   "baseline": "c1a2888519",
   "concepto": "af54406456",
-  "spi": "8044753e1b",
+  "spi": "634d4cb08e",
   "sitios": "55822d327b",
   "crono": "5fcbb12ad4"
  },
@@ -29,8 +29,8 @@
    "modificado": "14/12/2026 07:14"
   },
   "spi": {
-   "archivo": "SPI LTE Sitios Existentes 2026_W49.xlsx",
-   "modificado": "10/12/2026 08:21"
+   "archivo": "SPI LTE Sitios Existentes 2026_W50.xlsx",
+   "modificado": "14/12/2026 07:41"
   },
   "crono": {
    "archivo": "Crono centro Q4_01-12-26.xlsx",
@@ -41,14 +41,14 @@
   "rf": "14/12/2026 07:42",
   "baseline": "14/12/2026 07:43",
   "concepto": "14/12/2026 07:43",
-  "spi": "10/12/2026 08:55",
+  "spi": "14/12/2026 14:46",
   "sitios": "03/12/2026 09:11",
   "crono": "03/12/2026 14:05"
  },
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "14/12/2026 07:43",
- "solicitud": "913faa1e6c",
+ "publicado": "14/12/2026 14:46",
+ "solicitud": "61ca211b93",
  "sitios_manual": true
 }
