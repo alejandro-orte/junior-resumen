@@ -8,7 +8,7 @@
   "crono": "crono.xlsx"
  },
  "versiones": {
-  "rf": "2dea1268d4",
+  "rf": "7d349f9e1a",
   "baseline": "33e768db2a",
   "concepto": "cb55364242",
   "spi": "634d4cb08e",
@@ -17,8 +17,8 @@
  },
  "origen": {
   "rf": {
-   "archivo": "PlanBSS20121419.xls",
-   "modificado": "20/12/2026 14:20"
+   "archivo": "PlanBSS21120852.xls",
+   "modificado": "21/12/2026 08:53"
   },
   "baseline": {
    "archivo": "BaseLine20121422.xls",
@@ -38,7 +38,7 @@
   }
  },
  "subidos": {
-  "rf": "20/12/2026 16:09",
+  "rf": "21/12/2026 08:54",
   "baseline": "20/12/2026 16:10",
   "concepto": "20/12/2026 16:11",
   "spi": "14/12/2026 14:46",
@@ -48,7 +48,7 @@
  "modo": "archivos",
  "proyecto": "MODERNIZACION_2026",
  "region": "R4",
- "publicado": "21/12/2026 08:51",
- "solicitud": "f06bf1666a",
+ "publicado": "21/12/2026 08:54",
+ "solicitud": "e9eedbe84f",
  "sitios_manual": true
 }
