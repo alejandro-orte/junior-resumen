@@ -6386,12 +6386,12 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     if logo_uri:
         # El logo va en la esquina inferior izquierda, debajo de la caja Meta
         uri, aspecto = logo_uri
-        # Abajo a la izquierda, debajo de la caja Meta (zona libre)
-        y_arr, y_aba = y_meta - h / 2 - 0.45, 1.0
-        alto_logo = max(min(3.0, y_arr - y_aba), 1.2)
+        # En la esquina inferior izquierda del gráfico, con un poco de aire
+        ancho_lg = 23.6
+        alto_logo = max(ancho_lg * 9.4 / max(aspecto, 0.5) / px_y, 0.8)
         fig.add_layout_image(dict(
-            source=uri, xref="x", yref="y", x=12.8, y=(y_arr + y_aba) / 2, xanchor="center", yanchor="middle",
-            sizex=23.6, sizey=alto_logo, sizing="contain", layer="above", opacity=1))
+            source=uri, xref="x", yref="y", x=0.4, y=0.25, xanchor="left", yanchor="bottom",
+            sizex=ancho_lg, sizey=alto_logo, sizing="contain", layer="above", opacity=1))
     if spi_uri:
         uri_s, asp_s = spi_uri
         mt_px = (84 + extra_t) * escala
