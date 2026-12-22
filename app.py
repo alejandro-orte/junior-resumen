@@ -5968,7 +5968,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     ys_ok = [R - i for i in range(len(hijos_ok))]
     ys_nok = [R - len(hijos_ok) - 1 - j for j in range(len(hijos_nok))]
     y_ok, y_nok = sum(ys_ok) / len(ys_ok), sum(ys_nok) / len(ys_nok)
-    y_meta = (y_ok + y_nok) / 2 - 0.25     # Meta un poco más arriba que el centro: abajo queda el logo
+    y_meta = (y_ok + y_nok) / 2 + 0.15     # Meta un poco más arriba que el centro: abajo queda el logo
     con_chips = len(regiones) > 1
     y_top = R + (1.75 if con_chips else 0.85)
     extra_t = -66 if sin_titulo else (98 if spi_uri else 0)   # sin título arriba: margen mínimo
@@ -6204,7 +6204,7 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         # El logo va en la esquina inferior izquierda, debajo de la caja Meta
         uri, aspecto = logo_uri
         # Abajo a la izquierda, debajo de la caja Meta (zona libre)
-        y_arr, y_aba = y_meta - h / 2 - 0.45, 0.45
+        y_arr, y_aba = y_meta - h / 2 - 0.45, 1.0
         alto_logo = max(min(3.0, y_arr - y_aba), 1.2)
         fig.add_layout_image(dict(
             source=uri, xref="x", yref="y", x=12.8, y=(y_arr + y_aba) / 2, xanchor="center", yanchor="middle",
