@@ -6387,8 +6387,8 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
         # El logo va en la esquina inferior izquierda, debajo de la caja Meta
         uri, aspecto = logo_uri
         # En la esquina inferior izquierda del gráfico, con un poco de aire
-        ancho_lg = 23.6
-        alto_logo = max(ancho_lg * 9.4 / max(aspecto, 0.5) / px_y, 0.8)
+        ancho_lg = 26.0
+        alto_logo = 3.8      # holgado: el ancho manda; con 'contain' y ancla abajo-izquierda queda pegado a la esquina
         fig.add_layout_image(dict(
             source=uri, xref="x", yref="y", x=0.4, y=0.25, xanchor="left", yanchor="bottom",
             sizex=ancho_lg, sizey=alto_logo, sizing="contain", layer="above", opacity=1))
