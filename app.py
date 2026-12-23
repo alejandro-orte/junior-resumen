@@ -1140,7 +1140,7 @@ def _anot_desde_csv(crudo) -> pd.DataFrame:
             df[c] = ""
     df = df[COLS_ANOT].copy()
     for c in ("Forecast instalación", "Forecast integración"):
-        df[c] = pd.to_datetime(df[c].map(_anot_fecha).replace("", None), errors="coerce")
+        df[c] = pd.to_datetime(df[c].map(_anot_fecha), errors="coerce")
     df["Semana instalación"] = df["Forecast instalación"].map(_semana_iso)
     df["Semana integración"] = df["Forecast integración"].map(_semana_iso)
     return df
@@ -1326,9 +1326,7 @@ def tabla_sitios(d, col_fecha, key, alto, en_ventana=False):
     anot = anot_cargar()
     base = d.reset_index(drop=True).merge(
         anot[["Sitio"] + COLS_ANOT_VISTA].drop_duplicates("Sitio"), on="Sitio", how="left")
-    for c in ("Semana instalación", "Semana integración"):
-        base[c] = base[c].fillna("")
-    base["Oferente"] = base["Oferente"].replace("", None)
+    base["Oferente"] = base["Oferente"].where(base["Oferente"].fillna("") != "", None)
     editable = puede_editar()
     opciones = anot_opciones(anot)
     cfg_cols = dict(config_columnas(col_fecha))
@@ -1369,22 +1367,41 @@ def tabla_sitios(d, col_fecha, key, alto, en_ventana=False):
     for c in ["Forecast instalación", "Forecast integración", *COLS_DETALLE, col_fecha]:
         if c and c in base.columns:
             base[c] = pd.to_datetime(base[c], errors="coerce")
+    SEMS = (("Forecast instalación", "Semana instalación"), ("Forecast integración", "Semana integración"))
+    for f_, s_ in SEMS:
+        base[s_] = base[f_].map(_semana_iso)
     if not editable:   # sin permiso de edición basta una tabla normal (no usa el editor)
         st.dataframe(base, hide_index=True, width="stretch", column_config=cfg_cols, height=alto)
         return base
-    ed, err = _editor_sitios(base, cfg_cols, alto, editable, f"{key}_ed{nonce}")
+    # Copia de trabajo: lo que se va escribiendo, con la semana recalculada al instante
+    firma = (tuple(base["Sitio"]), int(pd.util.hash_pandas_object(
+        base[COLS_ANOT_EDIT].astype(str), index=False).sum()))
+    w = st.session_state.get(f"{key}_w")
+    if not w or w["firma"] != firma:
+        w = {"firma": firma, "df": base.copy()}
+        st.session_state[f"{key}_w"] = w
+    ed, err = _editor_sitios(w["df"], cfg_cols, alto, editable, f"{key}_ed{nonce}")
     if ed is None:
         st.warning(f"No pude mostrar la tabla editable ({err}). Aquí está solo para ver.")
         st.dataframe(base, hide_index=True, width="stretch", column_config=config_columnas(col_fecha), height=alto)
         return base
+    ed = ed.copy()
+    for f_, s_ in SEMS:
+        ed[f_] = pd.to_datetime(ed[f_], errors="coerce")
+        ed[s_] = ed[f_].map(_semana_iso)
+    if any(list(ed[s_]) != list(w["df"][s_]) for _, s_ in SEMS):
+        w["df"] = ed                                   # se vuelve a dibujar con la semana puesta
+        st.session_state[f"{key}_n"] = nonce + 1
+        refrescar()
     if editable:
-        cambios = _anot_cambiados(base, ed)
+        cambios = _anot_cambiados(base, ed)   # contra lo guardado
         b1, b2 = st.columns([1.6, 4], vertical_alignment="center")
         if b1.button(f"💾 Guardar {len(cambios)} cambio(s)" if len(cambios) else "💾 Guardar",
                      key=f"{key}_bg", type="primary", disabled=cambios.empty, width="stretch"):
             try:
                 n = anot_guardar(cambios[["Sitio"] + [c for c in ("Territorio", "Etapa") if c in cambios.columns]
                                          + COLS_ANOT_EDIT])
+                st.session_state.pop(f"{key}_w", None)
                 st.session_state[f"{key}_n"] = nonce + 1
                 st.toast(f"Guardado: {n} sitio(s) ✅")
                 refrescar()
