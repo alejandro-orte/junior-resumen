@@ -1304,6 +1304,19 @@ def _cb_agregar_oferente(key):
         st.session_state[f"{key}_msg"] = ("e", f"No pude guardar el oferente: {e}")
 
 
+def _editor_sitios(base, cfg_cols, alto, editable, key):
+    """st.data_editor compatible con varias versiones de Streamlit. Devuelve (tabla, None) o (None, error)."""
+    kw = dict(hide_index=True, column_config=cfg_cols, height=alto, key=key, num_rows="fixed",
+              disabled=[c for c in base.columns if c not in COLS_ANOT_EDIT] if editable else True)
+    primero = None
+    for extra in ({"width": "stretch"}, {"use_container_width": True}, {}):
+        try:
+            return st.data_editor(base, **kw, **extra), None
+        except Exception as e:  # noqa: BLE001
+            primero = primero or e
+    return None, f"{type(primero).__name__}: {primero}"
+
+
 def tabla_sitios(d, col_fecha, key, alto, en_ventana=False):
     """Tabla de sitios con tres columnas para escribir (forecast de instalación, forecast de
     integración y oferente). Devuelve la tabla con lo guardado (para el Excel de la lista)."""
@@ -1352,10 +1365,18 @@ def tabla_sitios(d, col_fecha, key, alto, en_ventana=False):
     else:
         st.caption("🔒 Solo lectura. Para escribir forecast y oferente, entra como administrador en la barra lateral.")
     nonce = st.session_state.get(f"{key}_n", 0)
-    ed = st.data_editor(
-        base, hide_index=True, width="stretch", column_config=cfg_cols, height=alto,
-        disabled=[c for c in base.columns if c not in COLS_ANOT_EDIT] if editable else True,
-        key=f"{key}_ed{nonce}", num_rows="fixed")
+    # Las columnas de fecha del reporte deben ser fechas de verdad para que el editor las acepte
+    for c in ["Forecast instalación", "Forecast integración", *COLS_DETALLE, col_fecha]:
+        if c and c in base.columns:
+            base[c] = pd.to_datetime(base[c], errors="coerce")
+    if not editable:   # sin permiso de edición basta una tabla normal (no usa el editor)
+        st.dataframe(base, hide_index=True, width="stretch", column_config=cfg_cols, height=alto)
+        return base
+    ed, err = _editor_sitios(base, cfg_cols, alto, editable, f"{key}_ed{nonce}")
+    if ed is None:
+        st.warning(f"No pude mostrar la tabla editable ({err}). Aquí está solo para ver.")
+        st.dataframe(base, hide_index=True, width="stretch", column_config=config_columnas(col_fecha), height=alto)
+        return base
     if editable:
         cambios = _anot_cambiados(base, ed)
         b1, b2 = st.columns([1.6, 4], vertical_alignment="center")
