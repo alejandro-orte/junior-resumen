@@ -1092,6 +1092,287 @@ def boton_excel(d, titulo_lista, terr_sel, key):
         st.download_button(*args, **kw)
 
 
+# ---------------------------------------------------------------------------
+# Anotaciones por sitio: forecast de instalación / integración y oferente
+# Se guardan en GitHub (rama «datos», archivo anotaciones.csv) y el agente del PC las copia
+# a un Excel. Cada fila va unida al sitio por su nombre.
+# ---------------------------------------------------------------------------
+ARCH_ANOT = "anotaciones.csv"
+ARCH_OFER = "oferentes.json"
+COLS_ANOT = ["Sitio", "Territorio", "Etapa", "Forecast instalación", "Semana instalación",
+             "Forecast integración", "Semana integración", "Oferente", "Actualizado"]
+COLS_ANOT_EDIT = ["Forecast instalación", "Forecast integración", "Oferente"]
+COLS_ANOT_VISTA = ["Forecast instalación", "Semana instalación", "Forecast integración",
+                   "Semana integración", "Oferente"]
+
+
+def _semana_iso(f) -> str:
+    if f is None or pd.isna(f):
+        return ""
+    return f"W{pd.Timestamp(f).isocalendar()[1]}"
+
+
+def _anot_fecha(v):
+    """Fecha como texto ISO (aaaa-mm-dd) o '' si está vacía."""
+    if v is None or (not isinstance(v, str) and pd.isna(v)) or str(v).strip() == "":
+        return ""
+    try:
+        return pd.Timestamp(v).strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _anot_vacio() -> pd.DataFrame:
+    return pd.DataFrame({c: pd.Series(dtype="object") for c in COLS_ANOT})
+
+
+def _anot_desde_csv(crudo) -> pd.DataFrame:
+    """CSV guardado → tabla con las fechas como fecha y las semanas recalculadas."""
+    if not crudo:
+        df = _anot_vacio()
+    else:
+        try:
+            df = pd.read_csv(io.StringIO(_decodificar_pub(crudo)), dtype=str).fillna("")
+        except Exception:  # noqa: BLE001
+            df = _anot_vacio()
+    for c in COLS_ANOT:
+        if c not in df.columns:
+            df[c] = ""
+    df = df[COLS_ANOT].copy()
+    for c in ("Forecast instalación", "Forecast integración"):
+        df[c] = pd.to_datetime(df[c].map(_anot_fecha).replace("", None), errors="coerce")
+    df["Semana instalación"] = df["Forecast instalación"].map(_semana_iso)
+    df["Semana integración"] = df["Forecast integración"].map(_semana_iso)
+    return df
+
+
+def _anot_leer_fresco(nombre):
+    """Lee el archivo sin usar la memoria (para guardar sin pisar lo que otro acaba de poner)."""
+    cfg = gh_cfg()
+    if cfg:
+        return gh_leer(cfg, f"{RUTA_GH}/{nombre}")
+    try:
+        return (DIR_PUB / nombre).read_bytes()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _anot_escribir(nombre, datos: bytes, mensaje):
+    cfg = gh_cfg()
+    if cfg:
+        gh_asegurar_rama(cfg)
+        gh_escribir(cfg, f"{RUTA_GH}/{nombre}", datos, mensaje)
+    else:
+        DIR_PUB.mkdir(parents=True, exist_ok=True)
+        (DIR_PUB / nombre).write_bytes(datos)
+
+
+def anot_cargar(forzar=False) -> pd.DataFrame:
+    """Anotaciones guardadas (se refrescan desde GitHub cada 15 s o al forzar)."""
+    import time
+    mem = _memoria_pub()
+    if forzar or time.time() - mem.get("_t_anot", 0) > 15 or "anot" not in mem:
+        try:
+            mem["anot"] = _anot_desde_csv(_anot_leer_fresco(ARCH_ANOT))
+        except Exception:  # noqa: BLE001
+            mem.setdefault("anot", _anot_vacio())
+        mem["_t_anot"] = time.time()
+    return mem["anot"].copy()
+
+
+def anot_guardar(cambios: pd.DataFrame) -> int:
+    """Une las filas editadas (Sitio, Territorio, Etapa, forecasts, Oferente) con lo ya guardado.
+    Una fila sin fechas ni oferente se borra. Devuelve cuántas filas se tocaron."""
+    import time
+    actual = _anot_desde_csv(_anot_leer_fresco(ARCH_ANOT))
+    base = {r["Sitio"]: r for r in actual.to_dict("records") if str(r["Sitio"]).strip()}
+    ahora = _ahora()
+    n = 0
+    for r in cambios.to_dict("records"):
+        sitio = str(r.get("Sitio", "")).strip()
+        if not sitio:
+            continue
+        fi, fg = _anot_fecha(r.get("Forecast instalación")), _anot_fecha(r.get("Forecast integración"))
+        of = str(r.get("Oferente") or "").strip()
+        if of.lower() in ("nan", "none"):
+            of = ""
+        if not (fi or fg or of):
+            n += base.pop(sitio, None) is not None
+            continue
+        base[sitio] = {"Sitio": sitio, "Territorio": r.get("Territorio", ""), "Etapa": r.get("Etapa", ""),
+                       "Forecast instalación": fi, "Semana instalación": _semana_iso(fi or None),
+                       "Forecast integración": fg, "Semana integración": _semana_iso(fg or None),
+                       "Oferente": of, "Actualizado": ahora}
+        n += 1
+    filas = []
+    for r in base.values():
+        fila = dict(r)
+        for c in ("Forecast instalación", "Forecast integración"):
+            fila[c] = _anot_fecha(fila.get(c))
+        filas.append(fila)
+    salida = pd.DataFrame(filas, columns=COLS_ANOT).fillna("")
+    salida = salida.sort_values(["Territorio", "Sitio"], kind="stable")
+    for c, f in (("Semana instalación", "Forecast instalación"), ("Semana integración", "Forecast integración")):
+        salida[c] = salida[f].map(lambda v: _semana_iso(v) if v else "")
+    _anot_escribir(ARCH_ANOT, salida.to_csv(index=False).encode("utf-8-sig"),
+                   f"Anotaciones de sitios ({n} cambio(s))")
+    mem = _memoria_pub()
+    mem["anot"] = _anot_desde_csv(salida.to_csv(index=False).encode("utf-8"))
+    mem["_t_anot"] = time.time()
+    # los oferentes escritos quedan también en la lista de opciones
+    conocidos = {x.lower() for x in anot_oferentes_lista()}
+    for o in salida["Oferente"].unique():
+        if o and o.lower() not in conocidos:
+            anot_agregar_oferente(o)
+    return n
+
+
+def anot_oferentes_lista() -> list:
+    mem = _memoria_pub()
+    import time
+    if "ofer" not in mem or time.time() - mem.get("_t_ofer", 0) > 15:
+        try:
+            crudo = _anot_leer_fresco(ARCH_OFER)
+            mem["ofer"] = [str(x) for x in json.loads(crudo)] if crudo else []
+        except Exception:  # noqa: BLE001
+            mem.setdefault("ofer", [])
+        mem["_t_ofer"] = time.time()
+    return list(mem["ofer"])
+
+
+def anot_agregar_oferente(nombre) -> bool:
+    """Agrega un oferente a la lista de opciones (sin repetir, sin importar mayúsculas)."""
+    import time
+    nombre = " ".join(str(nombre).split())
+    if not nombre:
+        return False
+    try:
+        crudo = _anot_leer_fresco(ARCH_OFER)
+        lista = [str(x) for x in json.loads(crudo)] if crudo else []
+    except Exception:  # noqa: BLE001
+        lista = []
+    if nombre.lower() in {x.lower() for x in lista}:
+        return False
+    lista = sorted(lista + [nombre], key=str.lower)
+    _anot_escribir(ARCH_OFER, json.dumps(lista, ensure_ascii=False).encode("utf-8"), "Lista de oferentes")
+    mem = _memoria_pub()
+    mem["ofer"], mem["_t_ofer"] = lista, time.time()
+    return True
+
+
+def anot_opciones(anot: pd.DataFrame) -> list:
+    """Opciones del desplegable: lo ya guardado en el catálogo + lo que haya en las anotaciones."""
+    vistos, salida = set(), []
+    for o in anot_oferentes_lista() + [str(x) for x in anot["Oferente"].tolist()]:
+        o = o.strip()
+        if o and o.lower() not in vistos and o.lower() != "nan":
+            vistos.add(o.lower())
+            salida.append(o)
+    return sorted(salida, key=str.lower)
+
+
+def puede_editar() -> bool:
+    """Sin ADMIN_PASSWORD todos editan; con clave, solo quien entró como administrador."""
+    return bool(st.session_state.get("_admin_ok")) or not _secreto("ADMIN_PASSWORD")
+
+
+def _anot_cambiados(base: pd.DataFrame, editado: pd.DataFrame) -> pd.DataFrame:
+    """Filas donde cambió alguna de las columnas editables (base y editado tienen el mismo índice)."""
+    def norm(df):
+        t = pd.DataFrame(index=df.index)
+        t["fi"] = df["Forecast instalación"].map(_anot_fecha)
+        t["fg"] = df["Forecast integración"].map(_anot_fecha)
+        t["of"] = df["Oferente"].map(lambda v: "" if v is None or (not isinstance(v, str) and pd.isna(v))
+                                     else str(v).strip())
+        return t
+    a, b = norm(base), norm(editado.reindex(base.index))
+    mask = (a != b).any(axis=1)
+    return editado.loc[mask[mask].index]
+
+
+def _cb_agregar_oferente(key):
+    nombre = st.session_state.get(f"{key}_nof", "")
+    if not str(nombre).strip():
+        st.session_state[f"{key}_msg"] = ("w", "Escribe primero el nombre del oferente.")
+        return
+    try:
+        nuevo = anot_agregar_oferente(nombre)
+        st.session_state[f"{key}_msg"] = ("o", f"Oferente «{' '.join(str(nombre).split())}» agregado a la lista."
+                                          if nuevo else "Ese oferente ya estaba en la lista.")
+        st.session_state[f"{key}_nof"] = ""
+    except Exception as e:  # noqa: BLE001
+        st.session_state[f"{key}_msg"] = ("e", f"No pude guardar el oferente: {e}")
+
+
+def tabla_sitios(d, col_fecha, key, alto, en_ventana=False):
+    """Tabla de sitios con tres columnas para escribir (forecast de instalación, forecast de
+    integración y oferente). Devuelve la tabla con lo guardado (para el Excel de la lista)."""
+    if "Sitio" not in d.columns:
+        st.dataframe(d, hide_index=True, width="stretch", column_config=config_columnas(col_fecha), height=alto)
+        return d
+    anot = anot_cargar()
+    base = d.reset_index(drop=True).merge(
+        anot[["Sitio"] + COLS_ANOT_VISTA].drop_duplicates("Sitio"), on="Sitio", how="left")
+    for c in ("Semana instalación", "Semana integración"):
+        base[c] = base[c].fillna("")
+    base["Oferente"] = base["Oferente"].replace("", None)
+    editable = puede_editar()
+    opciones = anot_opciones(anot)
+    cfg_cols = dict(config_columnas(col_fecha))
+    rango = dict(min_value=datetime.date(2024, 1, 1), max_value=datetime.date(2030, 12, 31))
+    cfg_cols["Forecast instalación"] = st.column_config.DateColumn(
+        "📅 Forecast instalación", format="DD/MM/YYYY", help="Haz clic y elige la fecha en el calendario.", **rango)
+    cfg_cols["Forecast integración"] = st.column_config.DateColumn(
+        "📅 Forecast integración", format="DD/MM/YYYY", help="Haz clic y elige la fecha en el calendario.", **rango)
+    cfg_cols["Semana instalación"] = st.column_config.TextColumn("Sem. inst.", width="small")
+    cfg_cols["Semana integración"] = st.column_config.TextColumn("Sem. integ.", width="small")
+    if opciones:
+        cfg_cols["Oferente"] = st.column_config.SelectboxColumn(
+            "🏷️ Oferente", options=opciones, width="medium", help="Elige de la lista. Si no está, agrégalo arriba.")
+    else:   # aún no hay oferentes guardados: se escribe directo y queda en la lista
+        cfg_cols["Oferente"] = st.column_config.TextColumn(
+            "🏷️ Oferente", width="medium", help="Escribe el oferente (ej.: HW); quedará en la lista.")
+
+    def refrescar():
+        if en_ventana:
+            st.rerun(scope="fragment")
+        st.rerun()
+
+    if editable:
+        st.caption("✏️ Puedes escribir en las columnas **Forecast instalación**, **Forecast integración** y "
+                   "**Oferente**. La semana se calcula sola. Pulsa **Guardar** para dejarlo registrado.")
+        c1, c2 = st.columns([3, 1.4], vertical_alignment="bottom")
+        c1.text_input("Agregar un oferente nuevo a la lista (ej.: HW)", key=f"{key}_nof",
+                      placeholder="Escribe el nombre y pulsa «Agregar oferente»")
+        c2.button("➕ Agregar oferente", key=f"{key}_baof", width="stretch",
+                  on_click=_cb_agregar_oferente, args=(key,))
+        _m = st.session_state.pop(f"{key}_msg", None)
+        if _m:
+            (st.warning if _m[0] == "w" else st.success if _m[0] == "o" else st.error)(_m[1])
+    else:
+        st.caption("🔒 Solo lectura. Para escribir forecast y oferente, entra como administrador en la barra lateral.")
+    nonce = st.session_state.get(f"{key}_n", 0)
+    ed = st.data_editor(
+        base, hide_index=True, width="stretch", column_config=cfg_cols, height=alto,
+        disabled=[c for c in base.columns if c not in COLS_ANOT_EDIT] if editable else True,
+        key=f"{key}_ed{nonce}", num_rows="fixed")
+    if editable:
+        cambios = _anot_cambiados(base, ed)
+        b1, b2 = st.columns([1.6, 4], vertical_alignment="center")
+        if b1.button(f"💾 Guardar {len(cambios)} cambio(s)" if len(cambios) else "💾 Guardar",
+                     key=f"{key}_bg", type="primary", disabled=cambios.empty, width="stretch"):
+            try:
+                n = anot_guardar(cambios[["Sitio"] + [c for c in ("Territorio", "Etapa") if c in cambios.columns]
+                                         + COLS_ANOT_EDIT])
+                st.session_state[f"{key}_n"] = nonce + 1
+                st.toast(f"Guardado: {n} sitio(s) ✅")
+                refrescar()
+            except Exception as e:  # noqa: BLE001
+                st.error(f"No pude guardar: {e}")
+        b2.caption("Hay cambios sin guardar." if not cambios.empty else "Todo guardado.")
+    return base
+
+
 @st.dialog("Sitios", width="large")
 def ventana_sitios(ver, terr_sel, modo):
     """Ventana emergente con los sitios detrás de la casilla o barra clicada."""
@@ -1103,8 +1384,7 @@ def ventana_sitios(ver, terr_sel, modo):
     if d.empty:
         st.info("No hay sitios con esa condición.")
         return
-    st.dataframe(d, hide_index=True, width="stretch", column_config=config_columnas(col_fecha),
-                 height=min(38 + 35 * len(d), 420))
+    d = tabla_sitios(d, col_fecha, "dlg_an", min(38 + 35 * len(d), 420), en_ventana=True)
     boton_excel(d, titulo_lista, terr_sel, "dlg_dl")
 
 
@@ -1142,9 +1422,7 @@ def panel_detalle(prefijo):
         if d.empty:
             st.info("No hay sitios con esa condición.")
             return
-        st.dataframe(d, hide_index=True, use_container_width=True,
-                     column_config=config_columnas(col_fecha),
-                     height=min(38 + 35 * len(d), 460))
+        d = tabla_sitios(d, col_fecha, f"{prefijo}_an", min(38 + 35 * len(d), 460))
         boton_excel(d, titulo_lista, terr_sel, f"{prefijo}_dl")
 
 
