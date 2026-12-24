@@ -15136,14 +15136,14 @@
 						<td>Centro</td>
 						<td>BOG.Circunvalar-8:P1</td>
 						<td>3</td>
-						<td>RF-OVE-78222</td>
-						<td>Overlay</td>
-						<td>lte700</td>
+						<td>RF-MOD-63533</td>
+						<td>Modernizacion</td>
+						<td>BB&RF MIMO</td>
 						<td>Integrada</td>
 						<td>Modernizacion A2 2026</td>
 						<td>11/08/2026</td>
 					
-						<td>24/06/2026</td>
+						<td>12/06/2026</td>
 						<td>26/08/2026</td>
 						<td>09/09/2026</td>
 						<td>ok</td>
@@ -15191,14 +15191,14 @@
 						<td>Centro</td>
 						<td>BOG.Circunvalar-8:P1</td>
 						<td>3</td>
-						<td>RF-MOD-63533</td>
-						<td>Modernizacion</td>
-						<td>BB&RF MIMO</td>
+						<td>RF-OVE-78222</td>
+						<td>Overlay</td>
+						<td>lte700</td>
 						<td>Integrada</td>
 						<td>Modernizacion A2 2026</td>
 						<td>11/08/2026</td>
 					
-						<td>12/06/2026</td>
+						<td>24/06/2026</td>
 						<td>26/08/2026</td>
 						<td>09/09/2026</td>
 						<td>ok</td>
@@ -18934,7 +18934,7 @@
 						<td>RF-OVE-77661</td>
 						<td>Overlay</td>
 						<td>5g3500</td>
-						<td>En TSS Aprobacion</td>
+						<td>Ejecucion GI</td>
 						<td>Modernizacion A3 2026</td>
 						<td>29/09/2026</td>
 					
@@ -18944,8 +18944,8 @@
 						<td>ok</td>
 						<td>ok</td>
 						<td>ok</td>
-						<td>Pendiente</td>
-						<td></td>
+						<td>Viable</td>
+						<td>24/12/2026</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -18989,7 +18989,7 @@
 						<td>RF-MOD-63003</td>
 						<td>Modernizacion</td>
 						<td>BB&RF MIMO</td>
-						<td>En TSS Aprobacion</td>
+						<td>Ejecucion GI</td>
 						<td>Modernizacion A3 2026</td>
 						<td>29/09/2026</td>
 					
@@ -18999,8 +18999,8 @@
 						<td>ok</td>
 						<td>ok</td>
 						<td>ok</td>
-						<td>Pendiente</td>
-						<td></td>
+						<td>Viable</td>
+						<td>24/12/2026</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -57214,7 +57214,7 @@
 						<td>RF-OVE-78359</td>
 						<td>Overlay</td>
 						<td>5g3500</td>
-						<td>En Ejecucion GI</td>
+						<td>Integrada</td>
 						<td>Modernizacion A3 2026</td>
 						<td>27/10/2026</td>
 					
@@ -57236,9 +57236,9 @@
 						<td></td>
 						<td>16/12/2026</td>
 						<td>18/12/2026</td>
-						<td></td>
-						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
+						<td>Produccion</td>
+						<td>Produccion</td>
 						<td>Conjunta</td>
 						<td></td>
 						<td>06/11/2026</td>
@@ -57253,7 +57253,7 @@
 						
 						<td></td>
 						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
 					
 						<td></td>
 						<td></td>
@@ -57269,7 +57269,7 @@
 						<td>RF-MOD-63884</td>
 						<td>Modernizacion</td>
 						<td>BB&RF MIMO</td>
-						<td>En Ejecucion GI</td>
+						<td>Integrada</td>
 						<td>Modernizacion A3 2026</td>
 						<td>27/10/2026</td>
 					
@@ -57291,9 +57291,9 @@
 						<td></td>
 						<td>16/12/2026</td>
 						<td>18/12/2026</td>
-						<td></td>
-						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
+						<td>Produccion</td>
+						<td>Produccion</td>
 						<td>Conjunta</td>
 						<td></td>
 						<td>06/11/2026</td>
@@ -57308,7 +57308,7 @@
 						
 						<td></td>
 						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
 					
 						<td></td>
 						<td></td>
@@ -59191,9 +59191,9 @@
 						<td>Centro</td>
 						<td>CUN.Cerro Eco</td>
 						<td>2</td>
-						<td>RF-MOD-63708</td>
-						<td>Modernizacion</td>
-						<td>Unificacion GSM</td>
+						<td>RF-OVE-78161</td>
+						<td>Overlay</td>
+						<td>lte2600</td>
 						<td>Integrada</td>
 						<td>Modernizacion A2 2026</td>
 						<td>11/08/2026</td>
@@ -59209,7 +59209,7 @@
 						<td></td>
 						<td>15/10/2026</td>
 						<td></td>
-						<td>18/06/2026</td>
+						<td></td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -59246,9 +59246,9 @@
 						<td>Centro</td>
 						<td>CUN.Cerro Eco</td>
 						<td>2</td>
-						<td>RF-OVE-78161</td>
-						<td>Overlay</td>
-						<td>lte2600</td>
+						<td>RF-MOD-63708</td>
+						<td>Modernizacion</td>
+						<td>Unificacion GSM</td>
 						<td>Integrada</td>
 						<td>Modernizacion A2 2026</td>
 						<td>11/08/2026</td>
@@ -59264,7 +59264,7 @@
 						<td></td>
 						<td>15/10/2026</td>
 						<td></td>
-						<td></td>
+						<td>18/06/2026</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -67134,8 +67134,8 @@
 						<td></td>
 						<td></td>
 						<td></td>
-						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
+						<td>24/12/2026</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -67189,8 +67189,8 @@
 						<td></td>
 						<td></td>
 						<td></td>
-						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
+						<td>24/12/2026</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -67244,8 +67244,8 @@
 						<td></td>
 						<td></td>
 						<td></td>
-						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
+						<td>24/12/2026</td>
 						<td></td>
 						<td></td>
 						<td></td>
@@ -67299,8 +67299,8 @@
 						<td></td>
 						<td></td>
 						<td></td>
-						<td></td>
-						<td></td>
+						<td>24/12/2026</td>
+						<td>24/12/2026</td>
 						<td></td>
 						<td></td>
 						<td></td>
