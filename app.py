@@ -2555,8 +2555,24 @@ presentacion = _t2.toggle("🎞️ Modo presentación", key="presentacion",
                                "proyectar o capturar el tablero.")
 _fa_top = fechas_archivos()
 if _fa_top:
-    st.caption("🕒 Archivos: " + " · ".join(
-        f"{marca_vigencia(f['dias'])} {f['etiqueta']} {f['fecha']}" for f in _fa_top))
+    _chips = "".join(
+        f"<span class='arch-chip {'viejo' if marca_vigencia(f['dias']) == '⚠️' else 'vigente'}'>"
+        f"<span class='arch-i'>{marca_vigencia(f['dias'])}</span><b>{f['etiqueta']}</b>"
+        f"<span class='arch-f'>{f['fecha']}</span>"
+        + (f"<span class='arch-e'>{texto_edad(f['dias'])}</span>" if f['dias'] is not None else "")
+        + "</span>" for f in _fa_top)
+    st.markdown(
+        "<style>.arch-fila{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;margin:.1rem 0 .6rem}"
+        ".arch-t{font-weight:700;font-size:1rem;margin-right:.3rem}"
+        ".arch-chip{display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .8rem;border-radius:999px;"
+        "font-size:.95rem;line-height:1.2;border:1.5px solid;white-space:nowrap}"
+        ".arch-chip.vigente{border-color:#1baf7a;background:rgba(27,175,122,.13)}"
+        ".arch-chip.viejo{border-color:#e8a100;background:rgba(237,161,0,.18)}"
+        ".arch-chip b{font-weight:700}.arch-f{font-variant-numeric:tabular-nums}"
+        ".arch-e{font-size:.82rem;opacity:.75;padding-left:.45rem;border-left:1px solid rgba(128,128,128,.45)}"
+        ".arch-i{font-size:.9rem}</style>"
+        f"<div class='arch-fila'><span class='arch-t'>🕒 Archivos</span>{_chips}</div>",
+        unsafe_allow_html=True)
 if presentacion:
     st.markdown("<style>[data-testid='stSidebar'],[data-testid='stSidebarCollapsedControl'],"
                 "[data-testid='collapsedControl'],[data-testid='stHeader'],header"
