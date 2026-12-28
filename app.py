@@ -2379,16 +2379,6 @@ with st.sidebar:
             st.caption(f"Última actualización: {_ult}")
     if gh_cfg() and puede_editar():   # solo el administrador ve el estado de los programas del PC
         bloque_estado_agentes()
-    _fa = fechas_archivos()
-    if _fa:
-        st.markdown("**🕒 Fecha de los archivos**")
-        for _f in _fa:
-            st.markdown(f"{marca_vigencia(_f['dias'])} **{_f['etiqueta']}** · {_f['fecha']}  \n"
-                        f"<span style='opacity:.65;font-size:.8em'>{_f['archivo']}"
-                        f"{' · ' + texto_edad(_f['dias']) if _f['dias'] is not None else ''}"
-                        f"</span>", unsafe_allow_html=True)
-        st.caption("⚠️ = el archivo tiene 2 días o más. «Fecha» es la del archivo en el computador "
-                   "de quien administra; «Última actualización» es cuándo se envió a la app.")
 if _clic_actualizar:
     # Si hay nombres pegados, se guardan en la lista y el cuadro queda vacío para los siguientes
     if st.session_state.get("fuente_sitios") == SIT_PEGAR and st.session_state.get("txt_sitios", "").strip():
@@ -2555,23 +2545,35 @@ presentacion = _t2.toggle("🎞️ Modo presentación", key="presentacion",
                                "proyectar o capturar el tablero.")
 _fa_top = fechas_archivos()
 if _fa_top:
-    _chips = "".join(
-        f"<span class='arch-chip {'viejo' if marca_vigencia(f['dias']) == '⚠️' else 'vigente'}'>"
-        f"<span class='arch-i'>{marca_vigencia(f['dias'])}</span><b>{f['etiqueta']}</b>"
-        f"<span class='arch-f'>{f['fecha']}</span>"
-        + (f"<span class='arch-e'>{texto_edad(f['dias'])}</span>" if f['dias'] is not None else "")
-        + "</span>" for f in _fa_top)
+    def _fecha_chip(txt):
+        """«28/12/2026 07:26» → («28/12/2026», «07:26»)."""
+        p = str(txt).split(" ")
+        return (p[0], p[1]) if len(p) > 1 else (str(txt), "")
+
+    _chips = ""
+    for _f in _fa_top:
+        viejo = marca_vigencia(_f["dias"]) == "⚠️"
+        dia, hora = _fecha_chip(_f["fecha"])
+        edad = texto_edad(_f["dias"]) if _f["dias"] is not None else ""
+        nombre_arch = str(_f["archivo"]).replace("'", "")
+        _chips += (
+            f"<div class='arch-chip {'viejo' if viejo else 'vigente'}' title='{nombre_arch}'>"
+            f"<span class='arch-i'>{marca_vigencia(_f['dias'])}</span>"
+            f"<div><div class='arch-n'>{_f['etiqueta']}</div>"
+            f"<div class='arch-f'><b>{dia}</b> {hora}<span class='arch-e'>{edad}</span></div></div></div>")
     st.markdown(
-        "<style>.arch-fila{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;margin:.1rem 0 .6rem}"
-        ".arch-t{font-weight:700;font-size:1rem;margin-right:.3rem}"
-        ".arch-chip{display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .8rem;border-radius:999px;"
-        "font-size:.95rem;line-height:1.2;border:1.5px solid;white-space:nowrap}"
-        ".arch-chip.vigente{border-color:#1baf7a;background:rgba(27,175,122,.13)}"
-        ".arch-chip.viejo{border-color:#e8a100;background:rgba(237,161,0,.18)}"
-        ".arch-chip b{font-weight:700}.arch-f{font-variant-numeric:tabular-nums}"
-        ".arch-e{font-size:.82rem;opacity:.75;padding-left:.45rem;border-left:1px solid rgba(128,128,128,.45)}"
-        ".arch-i{font-size:.9rem}</style>"
-        f"<div class='arch-fila'><span class='arch-t'>🕒 Archivos</span>{_chips}</div>",
+        "<style>.arch-fila{display:flex;flex-wrap:wrap;align-items:stretch;gap:.5rem;margin:.2rem 0 .7rem}"
+        ".arch-chip{display:flex;align-items:center;gap:.6rem;padding:.4rem .9rem .4rem .7rem;border-radius:12px;"
+        "border:1.5px solid;border-left-width:5px;line-height:1.25;box-shadow:0 1px 3px rgba(0,0,0,.08)}"
+        ".arch-chip.vigente{border-color:#1baf7a;background:rgba(27,175,122,.10)}"
+        ".arch-chip.viejo{border-color:#e8a100;background:rgba(237,161,0,.16)}"
+        ".arch-i{font-size:1.15rem}"
+        ".arch-n{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.7}"
+        ".arch-f{font-size:1.02rem;font-variant-numeric:tabular-nums;white-space:nowrap}"
+        ".arch-f b{font-weight:700}"
+        ".arch-e{font-size:.8rem;opacity:.7;margin-left:.55rem;padding:.05rem .45rem;border-radius:999px;"
+        "background:rgba(128,128,128,.18)}</style>"
+        f"<div class='arch-fila'>{_chips}</div>",
         unsafe_allow_html=True)
 if presentacion:
     st.markdown("<style>[data-testid='stSidebar'],[data-testid='stSidebarCollapsedControl'],"
