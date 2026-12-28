@@ -6828,7 +6828,25 @@ def arbol_meta(titulo_txt, etiqueta_meta, n_meta, n_ok, n_nok, hijos_ok, hijos_n
     return fig, mapa
 
 
+def _cb_modo_pres(valor):
+    st.session_state["presentacion"] = valor
+
+
 with tab_p:
+    st.markdown("<style>.st-key-btn_modo_pres button{font-size:1.15rem;font-weight:700;padding:.75rem 1rem;"
+                "border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.18)}"
+                ".st-key-btn_modo_pres button p{font-size:1.15rem;font-weight:700}</style>",
+                unsafe_allow_html=True)
+    if not presentacion:
+        _b1, _b2 = st.columns([2, 3], vertical_alignment="center")
+        _b1.button("🎞️  Activar modo presentación", key="btn_modo_pres", type="primary", width="stretch",
+                   on_click=_cb_modo_pres, args=(True,),
+                   help="Oculta la barra lateral, las ayudas y los botones para proyectar o capturar el tablero.")
+        _b2.caption("Pantalla limpia para proyectar. Para volver, pulsa «Salir del modo presentación».")
+    else:
+        _, _b2 = st.columns([5, 1.4])
+        _b2.button("⬅️ Salir del modo presentación", key="btn_modo_pres", width="stretch",
+                   on_click=_cb_modo_pres, args=(False,))
     if det is None:
         st.info("Esta pestaña necesita el cálculo desde la pestaña Sitios o el modo lista + RF + baseline.")
     else:
