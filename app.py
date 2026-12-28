@@ -2377,7 +2377,7 @@ with st.sidebar:
         _ult = pub_meta().get("publicado")
         if _ult:
             st.caption(f"Última actualización: {_ult}")
-    if gh_cfg():
+    if gh_cfg() and puede_editar():   # solo el administrador ve el estado de los programas del PC
         bloque_estado_agentes()
     _fa = fechas_archivos()
     if _fa:
