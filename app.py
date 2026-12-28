@@ -6871,14 +6871,7 @@ with tab_p:
             ct2.text_input("Etiqueta de la meta", "Meta 4Q", key="pres_meta")
             ct3.select_slider("Tamaño del gráfico", ["Compacto", "Normal", "Grande"],
                               value="Normal", key="pres_tam2")
-            logo_up = st.file_uploader("Cambiar el logo (opcional)", type=["png", "jpg", "jpeg"],
-                                       key="pres_logo",
-                                       help="La app ya trae el logo TEAM R4 + Claro. Sube otro "
-                                            "archivo solo si quieres reemplazarlo en esta sesión.")
-            if logo_up is not None:
-                st.session_state["_pres_logo_v"] = logo_up.getvalue()
-            else:
-                st.session_state.pop("_pres_logo_v", None)
+            st.session_state.pop("_pres_logo_v", None)   # siempre el logo TEAM R4 + Claro incluido
             st.session_state["_pres_tam_v"] = st.session_state.get("pres_tam2", "Normal")
             st.multiselect(
                 "Cajas adicionales dentro de la meta", extras,
