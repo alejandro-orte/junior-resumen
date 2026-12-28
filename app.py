@@ -2282,6 +2282,90 @@ def cb_quitar_sitios():
                                       + (f" (Aviso: {aviso})" if aviso else ""))
 
 
+# ---------------------------------------------------------------------------
+# Estado de los programas del computador (agente y robot de descargas)
+# ---------------------------------------------------------------------------
+ARCH_ESTADO = "estado_agentes.json"
+
+
+def estado_agentes():
+    """Último «latido» que dejó el agente del PC en GitHub (None si no hay)."""
+    import time
+    mem = _memoria_pub()
+    if time.time() - mem.get("_t_estado", 0) > 20:
+        try:
+            crudo = _anot_leer_fresco(ARCH_ESTADO)
+            mem["estado"] = json.loads(crudo) if crudo else None
+        except Exception:  # noqa: BLE001
+            mem.setdefault("estado", None)
+        mem["_t_estado"] = time.time()
+    return mem.get("estado")
+
+
+def _hace(seg) -> str:
+    seg = max(int(seg), 0)
+    if seg < 90:
+        return "hace un momento"
+    if seg < 5400:
+        return f"hace {round(seg / 60)} min"
+    if seg < 172800:
+        return f"hace {round(seg / 3600)} h"
+    return f"hace {round(seg / 86400)} días"
+
+
+def lineas_estado_agentes():
+    """[(punto de color, título, detalle)] del agente del PC y del robot de descargas."""
+    import time
+    est = estado_agentes()
+    if not est:
+        return [("⚪", "Agente del PC", "Sin señal todavía (actualiza agente_pc.py y ábrelo)."),
+                ("⚪", "Robot de descargas", "Sin información.")]
+    ahora = time.time()
+    out = []
+    ag = est.get("agente_pc") or {}
+    edad = ahora - float(ag.get("t", 0) or 0)
+    equipo = f" · {ag['equipo']}" if ag.get("equipo") else ""
+    if ag.get("estado") == "detenido":
+        out.append(("🔴", "Agente del PC", f"Detenido · {_hace(edad)}{equipo}"))
+    elif edad <= 12 * 60:
+        sub = f" · última subida {ag['ultima_subida']}" if ag.get("ultima_subida") else ""
+        out.append(("🟢", "Agente del PC", f"Corriendo · latido {_hace(edad)}{equipo}{sub}"))
+    elif edad <= 60 * 60:
+        out.append(("🟠", "Agente del PC", f"Sin señal {_hace(edad)} (¿el computador se durmió o se cerró?)"))
+    else:
+        out.append(("🔴", "Agente del PC", f"Apagado: sin señal desde {ag.get('latido', '?')}"))
+    ro = est.get("robot")
+    if not ro:
+        out.append(("⚪", "Robot de descargas", "Sin información (falta «estado_robot» en agente_config.json)."))
+        return out
+    e = str(ro.get("estado", ""))
+    fin = f"Última ejecución: {ro['fin']}" if ro.get("fin") else ""
+    ok = f"Última descarga buena: {ro['ultimo_ok']}" if ro.get("ultimo_ok") else "Aún sin descargas buenas"
+    det = ro.get("detalle") or ""
+    if e == "corriendo":
+        t0 = float(ro.get("t_inicio", 0) or 0)
+        if t0 and ahora - t0 > 90 * 60:
+            out.append(("🟠", "Robot de descargas", f"Lleva {_hace(ahora - t0).replace('hace ', '')} ejecutándose (¿se colgó?) · {ok}"))
+        else:
+            out.append(("🔵", "Robot de descargas", f"Ejecutándose desde las {str(ro.get('inicio', ''))[-5:]} · {ok}"))
+    elif e == "ok":
+        out.append(("🟢", "Robot de descargas", f"{det} {fin} · {ok}".strip()))
+    elif e == "al día":
+        out.append(("🟢", "Robot de descargas", f"Revisó y todo estaba al día · {fin} · {ok}"))
+    elif e == "sin acceso":
+        out.append(("🟠", "Robot de descargas", f"{det or 'Sin acceso a la página (¿VPN?)'} {fin} · {ok}"))
+    else:
+        out.append(("🔴", "Robot de descargas", f"{det or 'Terminó con error'} {fin} · {ok}"))
+    return out
+
+
+def bloque_estado_agentes():
+    st.markdown("**🖥️ Programas del computador**")
+    for punto, titulo, detalle in lineas_estado_agentes():
+        st.markdown(f"{punto} **{titulo}**  \n<span style='opacity:.7;font-size:.8em'>{detalle}</span>",
+                    unsafe_allow_html=True)
+
+
 _AGENTE = bool(gh_cfg() and str(_secreto("AGENTE_PC", "")).strip().lower() in ("1", "true", "si", "sí", "yes"))
 with st.sidebar:
     _clic_actualizar = False
@@ -2293,6 +2377,8 @@ with st.sidebar:
         _ult = pub_meta().get("publicado")
         if _ult:
             st.caption(f"Última actualización: {_ult}")
+    if gh_cfg():
+        bloque_estado_agentes()
     _fa = fechas_archivos()
     if _fa:
         st.markdown("**🕒 Fecha de los archivos**")
